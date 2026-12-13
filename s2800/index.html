@@ -4572,7 +4572,7 @@ function extra4Markup(r,forReport=false){
  const one=(n,v,ref)=>rows.push([n,v,'—',ref]);
  const sy=a=>EXTRA4_SYS[a?.key];
  const ai=r.zone&&r.imp?r.zone.A*r.imp.I:NaN;
- both('k = min(2, max(1, 0.5T + 0.75))',a=>extraN(extraK(a?.T)),'بند ۳-۳-۶، رابطه ۳-۷، ص ۳۸–۳۹');
+ if(!forReport)both('k = min(2, max(1, 0.5T + 0.75))',a=>extraN(extraK(a?.T)),'بند ۳-۳-۶، رابطه ۳-۷، ص ۳۸–۳۹');
  both('Cd — بزرگنمایی تغییرمکان',a=>extraN(sy(a)?.[0]),refSys+'؛ بند ۳-۵-۱، ص ۴۵–۴۶');
  both('Ω₀ — اضافه مقاومت',a=>extraN(sy(a)?.[1]),refSys+'؛ بند ۳-۳-۱۰، ص ۴۱–۴۲');
  both('Ω₀ × C — زلزله تشدیدیافته (فقط اعضای مشمول)',a=>extraN(sy(a)?.[1]*a?.C),'بند ۳-۳-۱۰، ص ۴۱–۴۲؛ رابطه ۳-۲، ص ۲۸');
@@ -4598,6 +4598,7 @@ function extra4Markup(r,forReport=false){
  return `<div class="extra-report"><p class="extra-note">مقادیر تکمیلی تابع ورودی‌های فعلی‌اند. شماره صفحات، شماره چاپی کتاب است. ضرایب Cd و Ω₀ از سیستم انتخاب‌شده استخراج می‌شوند؛ در صورت تغییر دستی Ru، تطابق سیستم باید کنترل شود. مقدار k با ضریب اصلاح طیف N متفاوت است. نمودارها برای مطالعه پارامتری‌اند، نه تأیید طرح. کنترل ارتفاع مجاز و روش استاتیکی معادل در بخش اصلی «کنترل ضوابط آیین‌نامه» و نمودار C(T) در پنل اصلی نتایج موجود است.</p>${extraTable(rows)}<p class="extra-note">درز انقطاع هر طبقه در حالت ساده 0.005hᵢ از مرز زمین است. نیروی واقعی قائم، برش طبقات، دریفت واقعی و کنترل درز در حالت تحلیلی به اطلاعات تکمیلی نیاز دارند.</p><h3>نمودارهای تکمیلی</h3>${plots}</div>`;
 }
 
+let e4FullReport=false;
 function render(){
  const r=calc(st);window.__e4last=r;e4Progress(r);
  q("extra4Content").innerHTML=extra4Markup(r);
@@ -4613,15 +4614,17 @@ function render(){
   :`<div class="e4msg todo">یکی از جهت‌ها یا روش محاسبه غیرمجاز است. C برای بررسی نمایش داده شده است. ${checksLink}</div>`;
  q('e4result').innerHTML=`<div class="e4card" style="padding:16px 18px"><h3 class="e4h" style="margin-bottom:12px">ضریب زلزله<small>ویرایش ۴</small></h3><div class="cgrid">${card('X',X)}${card('Y',Y)}</div>
   ${lvMsg}${msgs}
-  <div class="e4act"><button class="btn primary" type="button" id="e4print" aria-describedby="e4pdfHelp">دریافت PDF</button><button class="btn" type="button" id="e4prev">پیش‌نمایش گزارش</button></div>
-  <p class="e4pdf-help" id="e4pdfHelp">در پنجرهٔ چاپ، گزینهٔ Save as PDF را انتخاب کنید.</p>
+  <div style="margin:8px 0"><label for="e4ReportMode">نوع گزارش</label> <select id="e4ReportMode" aria-label="نوع گزارش"><option value="basic"${e4FullReport?'':' selected'}>خلاصه (پیش‌فرض)</option><option value="full"${e4FullReport?' selected':''}>کامل — ضرایب و نمودارهای تکمیلی</option></select></div><div class="e4act"><button class="btn primary" type="button" id="e4print" aria-describedby="e4pdfHelp">دریافت PDF</button><button class="btn" type="button" id="e4prev">پیش‌نمایش گزارش</button><button class="btn" type="button" id="e4word">دریافت Word (DOCX)</button></div>
+  <p class="e4pdf-help" id="e4pdfHelp">در پنجرهٔ چاپ، گزینهٔ Save as PDF را انتخاب کنید. خروجی Word برای مشترکان فعال، بدون هزینهٔ اضافی است.</p>
   </div>`;
  updateE4Chart(r);
  q('e4checks').innerHTML=checksHtml(r);
  q('e4steps').innerHTML=steps(r)+r.issues.filter(i=>i.t!=='todo').map(i=>`<p class="e4msg ${i.t}">${ESC(i.m)}</p>`).join('');
- ['e4prev','e4print','e4dl','e4csv','e4etabs'].forEach(id=>q(id).setAttribute('aria-disabled',String(!r.ready)));
+ ['e4prev','e4print','e4word','e4dl','e4csv','e4etabs'].forEach(id=>q(id).setAttribute('aria-disabled',String(!r.ready)));
  q('e4prev').onclick=()=>guard(()=>showReportPreview(reportDoc));
  q('e4print').onclick=()=>guard(printRep);
+ q('e4ReportMode').onchange=ev=>{e4FullReport=ev.target.value==='full';};
+ q('e4word').onclick=()=>guard(e4DownloadWord);
  q('e4dl').onclick=()=>guard(()=>{fileDownload(reportDoc(),`گزارش-C-ویرایش4-${(st.name||'project').replace(/[\\/:*?"<>|]/g,'_')}.html`,'text/html;charset=utf-8');toast('گزارش HTML دانلود شد.');});
  q('e4csv').onclick=()=>guard(()=>{fileDownload(e4Csv(r),`نتایج-C-ویرایش4-${(st.name||'project').replace(/[\\/:*?"<>|]/g,'_')}.csv`,'text/csv;charset=utf-8');toast('فایل Excel (CSV) دانلود شد.');});
  q('e4etabs').onclick=()=>guard(()=>{fileDownload(e4Etabs(r),`طیف-ETABS-ویرایش4-${(st.name||'project').replace(/[\\/:*?"<>|]/g,'_')}.txt`,'text/plain;charset=utf-8');toast('فایل طیف دانلود شد؛ در ETABS از Response Spectrum Function ▸ From File استفاده کنید.');});
@@ -4674,35 +4677,69 @@ function reportCheckLegend(){
  return `<div class="check-legend">${Object.entries(CHECK_STATUS).map(([level,status])=>`<span>${checkIndicator(level)}${status.label}</span>`).join('')}</div>`;
 }
 function reportDoc(){
- const r=calc(st),X=r.axes.X,Y=r.axes.Y,d=new Date().toLocaleDateString('fa-IR');
- const warn=r.issues.filter(i=>i.t!=='todo').map(i=>`<li>${ESC(i.m)}</li>`).join('');
- return `<!doctype html><html lang="fa" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>گزارش ضریب زلزله C — ویرایش ۴ — ${ESC(st.name||'پروژه')}</title><style>
-${document.getElementById("appTypeface").textContent}
-body{margin:0;background:#e7ebf0;font:13.5px/1.9 Vazirmatn,'Segoe UI',Tahoma,sans-serif;color:#16283c}.doc{max-width:820px;margin:18px auto;background:#fff;padding:28px 34px;border-radius:8px}
-h1{font-size:20px;margin:0 0 2px;color:#0d2a4d}.sub{color:#66788d;margin-bottom:14px}h2{font-size:15px;border-bottom:2px solid #1f5fbf;padding-bottom:3px;margin:20px 0 8px;color:#0d2a4d}
-table{width:100%;border-collapse:collapse}th,td{border:1px solid #d6e0ec;padding:5px 9px;text-align:right}th{background:#eef3fa}tr.ck-ok td:first-child{color:#0a6b58;font-weight:700}tr.ck-rev td:first-child{color:#9a5a0b;font-weight:700}tr.ck-bad td:first-child{color:#b3263d;font-weight:700}.banner{border-radius:8px;padding:8px 14px;font-weight:700;margin:6px 0}.banner.ok{background:#e4f6f1;color:#0a5a4c}.banner.rev{background:#fdf0dc;color:#7a4208}.banner.bad{background:#fde9ec;color:#8a1d2e}td.v{direction:ltr;text-align:left}td.al{text-align:start;font-family:ui-monospace,Consolas,monospace;font-size:12px}tr.hl td{background:#eef5ff;font-weight:700}sub,sup{line-height:0}
-.big{display:flex;gap:12px;margin:10px 0}.big div{flex:1;background:#0d2a4d;color:#fff;border-radius:10px;padding:10px 16px}.big b{display:block;font:800 26px ui-monospace,Consolas,monospace;direction:ltr;text-align:right}.big small{color:#b7c9e2}
-.foot{margin-top:22px;color:#66788d;font-size:12px;border-top:1px solid #d6e0ec;padding-top:8px}@media print{body{background:#fff}.doc{margin:0;max-width:none;padding:0}}
-@page{size:A4;margin:16mm 15mm 18mm;@top-right{content:"استاندارد ۲۸۰۰ · ویرایش چهارم";font:9pt Vazirmatn,Tahoma,sans-serif;color:#345276}@bottom-center{content:"صفحه " counter(page,persian);font:9pt Vazirmatn,Tahoma,sans-serif;color:#345276}}
-${document.getElementById("reportTypefaceLayout").textContent}
-${extraStyle}
-</style></head><body><div class="doc"><header class="report-head"><h1>گزارش محاسبه‌ی ضریب زلزله C</h1><div class="sub">استاندارد ۲۸۰۰ — ویرایش چهارم · C = A·B·I / Ru · ${ESC(st.name?'پروژه: '+st.name+' · ':'')}تاریخ: ${d}</div>${reportSourceMarkup(4)}</header>
-${hazardProvenanceMarkup('مبنای خطر لرزه‌ای',e4HazardProvenance(r))}
-<div class="banner ${r.level}">${r.level==='ok'?'قابل محاسبه — کنترل‌های آیین‌نامه برقرار است (کنترل نهایی با مهندس طراح).':r.level==='rev'?'تأییدنشده — موارد نیازمند تأیید مهندسی یا بررسی طیف ویژه‌ی ساختگاه وجود دارد.':'غیرمجاز — این نتیجه به‌عنوان طراحی تأییدشده صادر نمی‌شود.'}</div>
-<div class="big"><div><small>ضریب زلزله جهت X · ${ESC(X?.statusText||'')}</small><b>C<sub>X</sub> = ${f(X?.C,4)}</b>${coefficientNote(X)}</div><div><small>ضریب زلزله جهت Y · ${ESC(Y?.statusText||'')}</small><b>C<sub>Y</sub> = ${f(Y?.C,4)}</b>${coefficientNote(Y)}</div></div>
-${periodReview(r.axes,a=>a?.Td,e4PeriodReason)}
-<h2>مشخصات ورودی</h2><table class="report-meta"><tr><th>پهنه‌ی خطر نسبی</th><td>${ESC(r.zone.n)}</td><th>نوع زمین</th><td>${ESC(st.soil)} (<span dir="ltr">${ED4.soil[st.soil].d}</span>)</td></tr><tr><th>گروه اهمیت</th><td>${ESC(r.imp.n)}</td><th>ارتفاع H</th><td><span dir="ltr">${f(r.H,2)} m</span></td></tr><tr><th>سیستم جهت X</th><td>${ESC(X?.sys.n||'—')} (R<sub>u</sub> = ${f(X?.ru,2)})</td><th>سیستم جهت Y</th><td>${ESC(Y?.sys.n||'—')} (R<sub>u</sub> = ${f(Y?.ru,2)})</td></tr><tr><th>تعداد طبقات / نوع</th><td>${r.nf>0?r.nf:'—'} طبقه · ${st.reg==='regular'?'منظم':st.reg==='irregular'?'نامنظم':'—'}</td><th>ساختمان غیرمتعارف</th><td>${st.nonstd?'بله (T از تحلیل دینامیکی)':'خیر'}</td></tr><tr><th>میان‌قاب جهت X</th><td>${X?.infApp?(X.inf?'دارد — T<sub>exp</sub> × 0.8':'ندارد'):'مربوط نیست'}</td><th>میان‌قاب جهت Y</th><td>${Y?.infApp?(Y.inf?'دارد — T<sub>exp</sub> × 0.8':'ندارد'):'مربوط نیست'}</td></tr></table>
-${['X','Y'].map(dir=>{
- const axis=r.axes[dir];
- if(!axis?.checks&&!axis?.trace)return '';
- return `<section class="report-direction"><h2>محاسبات جهت <bdi class="report-direction-tag">${dir}</bdi></h2>
- ${axis.checks?`<h3>کنترل ضوابط آیین‌نامه <bdi>${dir}</bdi></h3>${checksTable(axis)}${reportCheckLegend()}`:''}
- ${axis.trace?`<h3>مراحل محاسبه <bdi>${dir}</bdi></h3>${traceTable(axis)}`:''}</section>`;
- }).join('')}
-${warn?`<h2>یادداشت‌ها و هشدارها</h2><ul>${warn}</ul>`:'' }
-${q("extra4Include")?.checked?`<section><h2>گزارش جزئیات بیشتر</h2>${extra4Markup(r,true)}</section>`:""}
-<div class="foot">جدول‌ها و ضرایب ویرایش ۴ باید پیش از استفاده‌ی نهایی با متن رسمی استاندارد کنترل شود؛ خروجی نیازمند کنترل مهندس طراح است.</div></div></body></html>`;
+ const r=calc(st),X=r.axes.X,Y=r.axes.Y,full=e4FullReport,d=new Date().toLocaleDateString('fa-IR');
+ const e=ESC, l=t=>`<bdi dir="ltr">${t}</bdi>`, head=(n,t)=>`<h2>${FA(n)}. ${t}</h2>`;
+ const row=(name,x,y,highlight=false)=>`<tr${highlight?' class="final"':''}><th scope="row">${name}</th><td>${x}</td><td>${y}</td></tr>`;
+ const value=(a,k,n=3)=>l(f(a[k],n));
+ const inputRows=[['نام پروژه',e(st.name||'—')],['پهنهٔ خطر نسبی',e(r.zone.n)],['شتاب مبنای طرح A',l(f(r.zone.A,2))],['نوع زمین',l(e(st.soil))+' — '+e(ED4.soil[st.soil].d)],['گروه اهمیت / I',e(r.imp.n)+' / '+l(f(r.imp.I,1))],['ارتفاع H',l(f(r.H,2)+' m')],['تعداد طبقات / نظم ساختمان',(r.nf>0?FA(r.nf):'—')+' / '+(st.reg==='regular'?'منظم':st.reg==='irregular'?'نامنظم':'تعیین نشده')],['روش تعیین زمان تناوب',st.nonstd?'غیرمتعارف؛ تحلیل دینامیکی':st.mode==='analysis'?'تحلیلی':'تجربی']];
+ const skip=new Set(['A','I','R<sub>u</sub>','C<sub>X</sub>','C<sub>Y</sub>']);
+ const keys=[...new Set([...X.trace,...Y.trace].map(t=>t.k))].filter(k=>!skip.has(k));
+ const traceCell=t=>t?`<div class="eq" dir="auto">${t.rel}</div>${t.sub?`<div class="substitution" dir="auto">${t.sub}</div>`:''}<div class="result-number" dir="ltr">${t.res}</div>`:'—';
+ const traceRows=keys.map(k=>{const x=X.trace.find(t=>t.k===k),y=Y.trace.find(t=>t.k===k);return x&&y&&x.rel===y.rel&&x.sub===y.sub&&x.res===y.res?`<tr><th scope="row">${k}</th><td colspan="2">${traceCell(x)}</td></tr>`:row(k,traceCell(x),traceCell(y));}).join('');
+ const checks=[...new Set([...X.checks,...Y.checks].map(c=>c.id))];
+ const checkCell=c=>c&&c.lvl!=='na'?`<strong class="state-${c.lvl}">${CHECK_STATUS[c.lvl].label}</strong><div>${e(c.msg)}</div>`:'—';
+ const checkRows=checks.map(id=>{const x=X.checks.find(c=>c.id===id),y=Y.checks.find(c=>c.id===id);if(![x,y].some(c=>c&&c.lvl!=='na'))return '';const c=x||y;const same=x&&y&&x.lvl===y.lvl&&x.msg===y.msg;return `<tr><th>${e(c.title)}<div class="reference">${e(c.ref)}</div></th>${same?`<td colspan="2">${checkCell(x)}</td>`:`<td>${checkCell(x)}</td><td>${checkCell(y)}</td>`}</tr>`;}).join('');
+ const warnings=[...new Set([st.mig,...r.issues.filter(i=>i.t==='warn'||i.t==='bad').map(i=>i.m)].filter(Boolean))];
+ const table=(rows,cls='comparison')=>`<table class="${cls}"><thead><tr><th>پارامتر / کنترل</th><th>جهت <bdi dir="ltr">X</bdi></th><th>جهت <bdi dir="ltr">Y</bdi></th></tr></thead><tbody>${rows}</tbody></table>`;
+ const krow=row('ضریب توزیع نیروی جانبی در ارتفاع '+l('k'),l(extraN(extraK(X.T))),l(extraN(extraK(Y.T))));
+ const finalRows=row('سیستم باربر جانبی',e(X.sys.n),e(Y.sys.n))+row('ضریب رفتار '+l('Ru'),value(X,'ru',2),value(Y,'ru',2))+row('زمان تناوب طرح '+l('T (s)'),value(X,'T'),value(Y,'T'))+row('ضریب بازتاب '+l('B'),value(X,'B'),value(Y,'B'))+krow+row('ضریب زلزله نهایی '+l('C'),value(X,'C',4),value(Y,'C',4),true)+row('ملاک حاکم',e(coefficientRule(X)),e(coefficientRule(Y)));
+ return `<!doctype html><html lang="fa" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>گزارش ضریب زلزله C — ویرایش ۴</title><style>
+ ${document.getElementById('appTypeface').textContent}
+ *{box-sizing:border-box}html{print-color-adjust:exact;-webkit-print-color-adjust:exact}body{margin:0;background:#e8eef6;color:#172945;font:10pt/1.65 Vazirmatn,Tahoma,sans-serif;direction:rtl;text-align:right}.doc{width:min(210mm,100%);margin:12px auto;background:white;padding:13mm;box-shadow:0 4px 20px #132d5620}h1{font-size:18pt;line-height:1.5;margin:0 0 4pt;color:#132d56}h2{font-size:12pt;margin:12pt 0 5pt;color:#132d56;border-bottom:1px solid #aabbd2;padding-bottom:3pt;break-after:avoid}h3{font-size:11pt;break-after:avoid}p{margin:4pt 0;orphans:2;widows:2}.report-head{border-top:3pt solid #132d56;padding:7pt 0;border-bottom:1px solid #aabbd2;break-inside:avoid}.report-source{font-size:8.5pt;color:#52647b;overflow-wrap:anywhere}.report-source>*{margin-inline-end:6pt}.hazard-provenance{font-size:9pt;margin:5pt 0;padding:4pt 6pt;background:#f1f5fa}.hazard-provenance>*{margin-inline-end:5pt}.banner{padding:5pt 8pt;margin:6pt 0;border-inline-start:3pt solid #47668a;background:#f1f5fa;break-inside:avoid}.banner.rev{background:#fff4df;color:#794b10}.banner.bad{background:#fce8e8;color:#8a1d2e}table{width:100%;border-collapse:collapse;table-layout:fixed;margin:0 0 5pt;font-size:9.2pt;line-height:1.55}th,td{padding:4pt 6pt;border:1px solid #cdd9e7;vertical-align:top;overflow-wrap:anywhere;text-align:start}thead th{background:#132d56;color:#fff}tbody th{background:#edf3fa;font-weight:650}thead{display:table-header-group}tr{break-inside:avoid}tr.final th,tr.final td{background:#dceafb;font-weight:800;color:#132d56}.comparison th:first-child{width:34%}.meta th{width:33%}.eq,.substitution{unicode-bidi:isolate;font-size:8.5pt}.substitution{color:#52647b}.result-number{font-weight:750;text-align:left}.reference{font-size:8pt;color:#52647b;font-weight:400}.state-ok{color:#17654f}.state-rev{color:#89540e}.state-bad{color:#a32639}bdi,[dir=ltr]{unicode-bidi:isolate}bdi[dir=ltr]{display:inline-block}sub,sup{line-height:0}.foot{font-size:8.5pt;color:#52647b;border-top:1px solid #aabbd2;margin-top:10pt;padding-top:5pt}.extra-table{table-layout:auto}.extra-table th:first-child{width:31%}.extra-table td:last-child{width:30%} .extra-figure{break-inside:avoid} @page{size:A4;margin:14mm 14mm 16mm;@top-right{content:"استاندارد ۲۸۰۰ · ویرایش چهارم";font:8pt Vazirmatn,Tahoma,sans-serif;color:#52647b}@bottom-center{content:"صفحه " counter(page);font:8pt Vazirmatn,Tahoma,sans-serif;color:#52647b}}@media print{body{background:white}.doc{width:auto;margin:0;padding:0;box-shadow:none}.extra-scroll{overflow:visible}}
+ ${extraStyle}
+ </style></head><body><main class="doc"><header class="report-head"><h1>گزارش محاسبهٔ ضریب زلزله C</h1><p>استاندارد ۲۸۰۰ — ویرایش چهارم | گزارش ${full?'کامل':'خلاصه'} | تاریخ: ${d}</p>${reportSourceMarkup(4)}</header>
+ ${head(1,'مشخصات پروژه و ورودی‌ها')}<table class="meta"><tbody>${inputRows.map(([k,v])=>`<tr><th>${k}</th><td>${v}</td></tr>`).join('')}</tbody></table>${hazardProvenanceMarkup('مبنای خطر لرزه‌ای',e4HazardProvenance(r))}
+ ${head(2,'نتایج اصلی')}<div class="banner ${r.level}">${r.level==='ok'?'قابل محاسبه؛ کنترل نهایی با مهندس طراح است.':r.level==='rev'?'تأییدنشده؛ کنترل مهندسی موارد مشخص‌شده لازم است.':'غیرمجاز؛ نتیجه به‌عنوان طراحی تأییدشده صادر نمی‌شود.'}</div>${table(finalRows)}<p class="reference">مرجع k: بند ۳-۳-۶، رابطه ۳-۷، ص ۳۸–۳۹؛ ${l('k = min(2, max(1, 0.5T + 0.75))')}</p>
+ ${head(3,'مراحل محاسبه')}${table(traceRows)}
+ ${head(4,'کنترل ضوابط آیین‌نامه')}${table(checkRows)}${warnings.length?`<p><strong>یادداشت‌های ضروری:</strong></p><ul>${warnings.map(w=>`<li>${e(w)}</li>`).join('')}</ul>`:''}
+ ${full?`${head(5,'ضرایب و نمودارهای تکمیلی')}${extra4Markup(r,true)}`:''}
+ <div class="foot">طراحی و تهیه‌کننده: کامبیز چراغی (Kambiz Cheraghi). خروجی نیازمند کنترل مهندس طراح و تطبیق با متن رسمی استاندارد است.</div></main></body></html>`;
 }
+/* Native, offline OOXML (DOCX) export; no external library or extra charge. */
+async function e4DownloadWord(){
+ if(!window.__kc?.premium()){toast('خروجی Word فقط برای مشترکان فعال در دسترس است.');return;}
+ const button=q('e4word');button.disabled=true;
+ try{
+  const markup=reportDoc(),doc=new DOMParser().parseFromString(markup,'text/html'),files=[],images=[];
+  const xml=s=>String(s??'').replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g,'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&apos;'}[c]));
+  const letters=/[\u0621-\u064a\u066e-\u06d3\u06fa-\u06fc]/;
+  const rtlText=s=>letters.test(s), enc=new TextEncoder();
+  const w='http://schemas.openxmlformats.org/wordprocessingml/2006/main',rel='http://schemas.openxmlformats.org/officeDocument/2006/relationships';
+  const run=(t,opts={})=>{if(!t)return '';const rtl=opts.dir==='rtl'||(opts.dir!=='ltr'&&rtlText(t));return `<w:r><w:rPr><w:rFonts w:ascii="Arial" w:hAnsi="Arial" w:cs="Arial"/><w:rtl w:val="${rtl?1:0}"/><w:lang w:val="en-US" w:bidi="fa-IR"/><w:sz w:val="${opts.size||20}"/><w:szCs w:val="${opts.size||20}"/>${opts.bold?'<w:b/><w:bCs/>':''}${opts.color?`<w:color w:val="${opts.color}"/>`:''}${opts.vert?`<w:vertAlign w:val="${opts.vert}"/>`:''}</w:rPr><w:t xml:space="preserve">${xml(t)}</w:t></w:r>`;};
+  const textRuns=(t,o)=>{if(o.dir==='ltr')return run(t,o);const pieces=t.match(/[A-Za-z0-9₀-₉ΩΔρ×·≤≥−=+./()_%\-]+(?:[ \t]+[A-Za-z0-9₀-₉ΩΔρ×·≤≥−=+./()_%\-]+)*|[^A-Za-z0-9₀-₉ΩΔρ×·≤≥−=+./()_%\-]+/gu)||[];return pieces.map(p=>run(p,{...o,dir:rtlText(p)||!/[A-Za-z0-9₀-₉ΩΔρ]/.test(p)?'rtl':'ltr'})).join('');};
+  const inline=(n,o={})=>{if(n.nodeType===3)return textRuns(n.nodeValue,o);if(n.nodeType!==1)return '';const tag=n.tagName.toLowerCase();if(tag==='svg')return '';if(tag==='i')return run('  •  ',o);if(tag==='br')return '<w:r><w:br/></w:r>';const dir=n.getAttribute('dir');const next={...o,...(dir==='ltr'||dir==='rtl'?{dir}:{}),...(['b','strong','th'].includes(tag)?{bold:true}:{}),...(tag==='sub'?{vert:'subscript'}:tag==='sup'?{vert:'superscript'}:{})};return [...n.childNodes].map(x=>inline(x,next)).join('');};
+  const p=(runs,opts={})=>`<w:p><w:pPr>${opts.keep?'<w:keepNext/>':''}<w:bidi w:val="${opts.ltr?0:1}"/><w:spacing w:before="${opts.before||0}" w:after="${opts.after??65}" w:line="260" w:lineRule="auto"/><w:jc w:val="${opts.ltr?'left':opts.center?'center':'right'}"/></w:pPr>${runs}</w:p>`;
+  const para=(n,o={})=>{const t=n.textContent||'',ltr=n.getAttribute?.('dir')==='ltr'||(!rtlText(t)&&/[A-Za-z0-9]/.test(t));return p(inline(n,{...o,...(ltr?{dir:'ltr'}:{})}),{...o,ltr});};
+  const cellContent=(n,o)=>{let out='',buffer='';const flush=()=>{if(buffer){out+=p(buffer,{after:45,ltr:!rtlText(n.textContent)});buffer='';}};for(const c of n.childNodes){if(c.nodeType===1&&['DIV','P'].includes(c.tagName)){flush();out+=para(c,o);}else buffer+=inline(c,o);}flush();return out||p('',{after:0});};
+  const table=n=>{const rows=[...n.rows],cols=Math.max(...rows.map(r=>[...r.cells].reduce((a,c)=>a+c.colSpan,0))),width=10200;const weights=cols===2?[.33,.67]:cols===3?[.34,.33,.33]:[.31,.19,.20,.30];const widths=Array.from({length:cols},(_,i)=>Math.round(width*(weights[i]||1/cols)));let grid=`<w:tblGrid>${widths.map(v=>`<w:gridCol w:w="${v}"/>`).join('')}</w:tblGrid>`;
+   const rr=rows.map(r=>{const header=r.parentElement.tagName==='THEAD',final=r.classList.contains('final');let pos=0;return `<w:tr><w:trPr><w:cantSplit/>${header?'<w:tblHeader/>':''}</w:trPr>${[...r.cells].map(c=>{const span=c.colSpan,cw=widths.slice(pos,pos+span).reduce((a,b)=>a+b,0);pos+=span;const shade=header?'132D56':final?'DCEAFB':c.tagName==='TH'?'EDF3FA':'FFFFFF';return `<w:tc><w:tcPr><w:tcW w:w="${cw}" w:type="dxa"/>${span>1?`<w:gridSpan w:val="${span}"/>`:''}<w:shd w:val="clear" w:fill="${shade}"/><w:vAlign w:val="top"/></w:tcPr>${cellContent(c,{bold:header||final||c.tagName==='TH',color:header?'FFFFFF':'172945',size:19})}</w:tc>`;}).join('')}</w:tr>`;}).join('');return `<w:tbl><w:tblPr><w:bidiVisual/><w:tblW w:w="${width}" w:type="dxa"/><w:jc w:val="center"/><w:tblBorders>${['top','left','bottom','right','insideH','insideV'].map(k=>`<w:${k} w:val="single" w:sz="4" w:color="CDD9E7"/>`).join('')}</w:tblBorders><w:tblLayout w:type="fixed"/><w:tblCellMar><w:top w:w="65" w:type="dxa"/><w:left w:w="95" w:type="dxa"/><w:bottom w:w="65" w:type="dxa"/><w:right w:w="95" w:type="dxa"/></w:tblCellMar></w:tblPr>${grid}${rr}</w:tbl>`;};
+  async function picture(svg){const id=images.length+1,copy=svg.cloneNode(true);copy.setAttribute('width','1240');copy.setAttribute('height','460');copy.removeAttribute('style');const url=URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(copy)],{type:'image/svg+xml;charset=utf-8'}));try{const img=new Image();await new Promise((ok,no)=>{img.onload=ok;img.onerror=no;img.src=url;});const canvas=document.createElement('canvas');canvas.width=1240;canvas.height=460;const ctx=canvas.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,1240,460);ctx.drawImage(img,0,0,1240,460);const blob=await new Promise(ok=>canvas.toBlob(ok,'image/png'));if(!blob)throw Error('PNG');const path=`media/chart${id}.png`;images.push({id,path});files.push(['word/'+path,new Uint8Array(await blob.arrayBuffer())]);const cx=5500000,cy=Math.round(cx*460/1240);return p(`<w:r><w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0"><wp:extent cx="${cx}" cy="${cy}"/><wp:docPr id="${id}" name="Chart ${id}" descr="${xml(svg.getAttribute('aria-label'))}"/><a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic><pic:nvPicPr><pic:cNvPr id="${id}" name="chart${id}.png"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="rIdImg${id}"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${cx}" cy="${cy}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r>`,{center:true,after:30});}finally{URL.revokeObjectURL(url);}}
+  async function walk(n){if(n.nodeType!==1)return '';const tag=n.tagName.toLowerCase();if(tag==='table')return table(n);if(tag==='svg')return picture(n);if(/^h[123]$/.test(tag))return para(n,{bold:true,size:tag==='h1'?32:tag==='h2'?25:22,color:'132D56',keep:true,before:tag==='h1'?0:180,after:100});if(tag==='p'||tag==='li'||tag==='figcaption'||n.matches('.banner,.foot,.report-source,.hazard-provenance,.extra-legend'))return para(n,{size:n.matches('.foot,.report-source,.extra-legend')?17:20,keep:tag==='figcaption'});let out='';for(const c of n.children)out+=await walk(c);return out;}
+  const body=await walk(doc.querySelector('.doc'));
+  const documentXml=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="${w}" xmlns:r="${rel}" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"><w:body>${body}<w:sectPr><w:footerReference w:type="default" r:id="rIdFooter"/><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="795" w:right="850" w:bottom="900" w:left="850" w:header="400" w:footer="400" w:gutter="0"/><w:bidi/></w:sectPr></w:body></w:document>`;
+  const pkg='http://schemas.openxmlformats.org/package/2006/relationships',types='http://schemas.openxmlformats.org/package/2006/content-types';
+  files.push(['[Content_Types].xml',`<Types xmlns="${types}"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="png" ContentType="image/png"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/footer1.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.footer+xml"/></Types>`],['_rels/.rels',`<Relationships xmlns="${pkg}"><Relationship Id="rId1" Type="${rel}/officeDocument" Target="word/document.xml"/></Relationships>`],['word/document.xml',documentXml],['word/_rels/document.xml.rels',`<Relationships xmlns="${pkg}"><Relationship Id="rIdFooter" Type="${rel}/footer" Target="footer1.xml"/>${images.map(i=>`<Relationship Id="rIdImg${i.id}" Type="${rel}/image" Target="${i.path}"/>`).join('')}</Relationships>`],['word/footer1.xml',`<w:ftr xmlns:w="${w}">${p(run('صفحه ',{dir:'rtl',size:17})+'<w:fldSimple w:instr="PAGE"><w:r><w:t>1</w:t></w:r></w:fldSimple>',{center:true})}</w:ftr>`]);
+  // ZIP store format with CRC32 and UTF-8 filenames, all entries are local.
+  const crcTable=Array.from({length:256},(_,n)=>{for(let k=0;k<8;k++)n=(n&1)?0xedb88320^(n>>>1):n>>>1;return n>>>0;});
+  const crc32=b=>{let c=0xffffffff;for(const v of b)c=crcTable[(c^v)&255]^(c>>>8);return (c^0xffffffff)>>>0;};
+  const bytes=(len,fn)=>{const a=new Uint8Array(len);fn(new DataView(a.buffer));return a;},parts=[],central=[];let offset=0,centralSize=0;
+  for(const [name,content] of files){const n=enc.encode(name),b=typeof content==='string'?enc.encode(content):content,crc=crc32(b);const h=bytes(30,v=>{v.setUint32(0,0x04034b50,true);v.setUint16(4,20,true);v.setUint16(6,0x800,true);v.setUint16(12,0x5c21,true);v.setUint32(14,crc,true);v.setUint32(18,b.length,true);v.setUint32(22,b.length,true);v.setUint16(26,n.length,true);});const c=bytes(46,v=>{v.setUint32(0,0x02014b50,true);v.setUint16(4,20,true);v.setUint16(6,20,true);v.setUint16(8,0x800,true);v.setUint16(14,0x5c21,true);v.setUint32(16,crc,true);v.setUint32(20,b.length,true);v.setUint32(24,b.length,true);v.setUint16(28,n.length,true);v.setUint32(42,offset,true);});parts.push(h,n,b);central.push(c,n);offset+=h.length+n.length+b.length;centralSize+=c.length+n.length;}
+  const end=bytes(22,v=>{v.setUint32(0,0x06054b50,true);v.setUint16(8,files.length,true);v.setUint16(10,files.length,true);v.setUint32(12,centralSize,true);v.setUint32(16,offset,true);});
+  if(!window.__kc?.premium()){toast('اعتبار اشتراک را بررسی کنید.');return;}
+  const blob=new Blob([...parts,...central,end],{type:'application/vnd.openxmlformats-officedocument.wordprocessingml.document'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=`گزارش-C-ویرایش4-${(st.name||'project').replace(/[\\/:*?"<>|]/g,'_')}.docx`;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),3000);toast('فایل Word دانلود شد.');
+ }catch(err){console.error('ED4 Word export:',err);toast('ساخت فایل Word ناموفق بود؛ دوباره تلاش کنید.');}finally{button.disabled=false;}
+}
+
 /* ---------- رویدادها ---------- */
 function openE4Details(id){
  const panel=q(id);
@@ -4765,7 +4802,7 @@ function init(){
  <details class="e4card rules-panel" id="e4advanced"><summary>تنظیمات تکمیلی و تبصره‌ها</summary><div id="e4advContent"></div></details>
  <details class="e4card rules-panel" id="e4checksPanel"><summary>کنترل ضوابط آیین‌نامه</summary><div id="e4checks"></div></details>
  <details class="e4card rules-panel"><summary>مراحل محاسبهٔ هر جهت</summary><div id="e4steps"></div></details>
- <details class="extra-more" id="extra4Panel"><summary>گزارش جزئیات بیشتر — ضرایب و نمودارها</summary><label class="check" style="display:flex;gap:8px;align-items:center"><input id="extra4Include" type="checkbox" checked> درج جزئیات بیشتر در گزارش HTML و PDF</label><div id="extra4Content"></div></details>`;
+ <details class="extra-more" id="extra4Panel"><summary>گزارش جزئیات بیشتر — ضرایب و نمودارها</summary><p class="micro">برای درج این موارد در فایل خروجی، نوع گزارش را روی «کامل» قرار دهید.</p><div id="extra4Content"></div></details>`;
  buildForm();bind();bindE4Chart();render();
 }
 /* ---------- انتخاب ویرایش ---------- */
@@ -4825,11 +4862,11 @@ window.__LOCK_CFG={
  /* برنامه محاسبه‌ی زنده است: «استفاده» = تغییر ورودی‌های محاسبه (نه ناوبری، انتخاب ویرایش یا دکمه‌های خروجی) */
  live:function(e){var t=e.target&&e.target.closest?e.target:null;if(!t)return false;
   if(t.closest('#edGate,#edSwitch,.topbar,.stepper,.pagefoot,#kl-pill,.kl-ov,#prevStep,#nextStep,[data-gostep],[data-n],#toggleTable,#mvFocus,#mvAll,#mvIn,#mvOut,#openMap,#editFloors,[data-preset],.chart-probe'))return false;
-  if(t.closest('#e4city,#e4cityProvince,#e4hazardMode,#e4hazardKind,#e4hazardSource,#e4name,#projectName,#hazardSource,#owner,#projectAddress,#reportLinkForm,[data-e4-conflict]'))return false;
+  if(t.closest('#e4city,#e4cityProvince,#e4hazardMode,#e4hazardKind,#e4hazardSource,#e4name,#e4ReportMode,#projectName,#hazardSource,#owner,#projectAddress,#reportLinkForm,[data-e4-conflict]'))return false;
   if(e.type==='click')return !!t.closest('[role="radio"],[data-e4-city],[data-part],[data-inf],[data-mode],[data-rule],[data-reg],[data-tors],[data-du]');
   return !!t.closest('input,select,textarea')},
  printSel:'#pvPrintBtn,#pvPrint,#e4print',
- lockSel:'#downloadHtml,#e4dl,#downloadJson,#downloadCsv,#downloadEtabs,#e4csv,#e4etabs',
+ lockSel:'#e4word,#downloadHtml,#e4dl,#downloadJson,#downloadCsv,#downloadEtabs,#e4csv,#e4etabs',
  snap:function(){var r=document.getElementById('stage')||document.body;return r.innerHTML.length+''},
  mountSel:'#klSlot',pillCls:'tbtn'
 };
@@ -4907,7 +4944,7 @@ var D={
   tLimit:'سقف استفادهٔ رایگان تکمیل شد',
   bLimit:function(t){return 'در نسخهٔ رایگان می‌توانید در هر '+HOURS+' ساعت '+FREE+' محاسبه انجام دهید. '+(t?'تا '+t+' دیگر می‌توانید دوباره محاسبه کنید. ':'')+'برای محاسبات نامحدود، کد فعال‌سازی تهیه کنید.'},
   tFeat:'این امکان در نسخهٔ کامل است',
-  bFeat:'دانلود گزارش HTML و خروجی JSON در نسخهٔ کامل فعال است. برای دریافت کد فعال‌سازی با سازنده تماس بگیرید.',
+  bFeat:'دانلود Word، گزارش HTML و سایر خروجی‌های تخصصی در نسخهٔ کامل فعال است. برای دریافت کد فعال‌سازی با سازنده تماس بگیرید.',
   tAct:'فعال‌سازی نسخهٔ کامل',bAct:'ایمیل خریدار و کد فعال‌سازی را وارد کنید.',
   email:'ایمیل خریدار',code:'کد فعال‌سازی',go:'فعال‌سازی',bad:'ایمیل یا کد درست نیست.',
   okmsg:function(a,b){return 'نسخهٔ کامل فعال شد ✓ — '+a+' — اعتبار: '+b},
