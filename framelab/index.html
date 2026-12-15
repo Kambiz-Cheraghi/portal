@@ -461,6 +461,7 @@ ul.wn li b{display:block;font-size:13.5px;color:#e6f4fc;margin-bottom:2px}
 ul.wn li span{font-size:12.5px;color:#a9c4d6;line-height:1.8}
 #whatsNew{max-width:520px}
 </style>
+<script src="../portal-api.js?v=direct-3"></script>
 </head>
 <body data-struct="frame">
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
@@ -864,195 +865,11 @@ const FLSig=(()=>{
 
 </script>
 <script>
+
 (() => {
 /* ===== FRAME ENGINE v3: general 2D linear-elastic solver =====
    Frame members (Euler-Bernoulli + axial), truss bars (axial only), internal hinges / end releases,
    fixed / pinned / roller supports, uniform load on members. Cholesky on the reduced stiffness matrix. */
-const FrameEngine = (() => {
-  const mat6 = () => Array.from({length: 6}, () => new Float64Array(6));
-  function localK(EI, EA, L, bar) {
-    const k = mat6(), a = EA / L;
-    k[0][0] = a; k[0][3] = -a; k[3][0] = -a; k[3][3] = a;
-    if (bar) return k;
-    const b = 12 * EI / L ** 3, c = 6 * EI / L ** 2, d = 4 * EI / L, e = 2 * EI / L;
-    const idx = [1, 2, 4, 5], kb = [[b, c, -b, c], [c, d, -c, e], [-b, -c, b, -c], [c, e, -c, d]];
-    for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) k[idx[i]][idx[j]] = kb[i][j];
-    return k;
-  }
-  function transform(c, s) {
-    const T = mat6();
-    for (const o of [0, 3]) { T[o][o] = c; T[o][o + 1] = s; T[o + 1][o] = -s; T[o + 1][o + 1] = c; T[o + 2][o + 2] = 1; }
-    return T;
-  }
-  function solveSPD(A, b, n) {
-    const L = new Float64Array(n * n), y = new Float64Array(n), x = new Float64Array(n);
-    for (let i = 0; i < n; i++) {
-      for (let j = 0; j <= i; j++) {
-        let s = A[i * n + j];
-        for (let k = 0; k < j; k++) s -= L[i * n + k] * L[j * n + k];
-        if (i === j) {
-          if (!(s > 1e-12)) { const e = Error('UNSTABLE'); e.unstable = true; e.pivot = i; throw e; }
-          L[i * n + i] = Math.sqrt(s);
-        } else L[i * n + j] = s / L[j * n + j];
-      }
-    }
-    for (let i = 0; i < n; i++) { let s = b[i]; for (let k = 0; k < i; k++) s -= L[i * n + k] * y[k]; y[i] = s / L[i * n + i]; }
-    for (let i = n - 1; i >= 0; i--) {
-      let s = y[i]; for (let k = i + 1; k < n; k++) s -= L[k * n + i] * x[k];
-      x[i] = s / L[i * n + i];
-      if (!Number.isFinite(x[i])) { const e = Error('UNSTABLE'); e.unstable = true; e.pivot = i; throw e; }
-    }
-    return x;
-  }
-  /* Sign conventions (member local axis x: i->j, y: +90deg CCW):
-     N tension +; V(x) = sum of local +y forces left of the cut; M(x) sagging +  (M' = V). */
-  function analyse(model, opts = {}) {
-    const EIk = opts.EIk || 1, EAk = opts.EAk || 1;
-    const nodes = model.nodes, members = model.members, loads = model.loads || [];
-    if (!members.length) throw Error('هیچ عضوی در سازه باقی نمانده است.');
-    const used = new Uint8Array(nodes.length);
-    members.forEach(m => { used[m.i] = 1; used[m.j] = 1; });
-    const geo = nodes.map(n => ({x: n.x, y: n.y, owner: n.id}));
-    const mem = members.map(m => {
-      const a = nodes[m.i], b = nodes[m.j], dx = b.x - a.x, dy = b.y - a.y, L = Math.hypot(dx, dy);
-      if (!(L > 0) || !(m.EI > 0) || !(m.EA > 0)) throw Error('طول یا سختی عضو ' + m.id + ' نامعتبر است.');
-      const ts = [0], nodeIdx = [m.i], bar = m.kind === 'bar';
-      if (!bar) for (const t of [...(m.hinges || [])].sort((p, q) => p - q)) {
-        if (t > 0.004 && t < 0.996 && t - ts[ts.length - 1] > 0.008) { ts.push(t); geo.push({x: a.x + dx * t, y: a.y + dy * t, owner: m.i}); nodeIdx.push(geo.length - 1); }
-      }
-      ts.push(1); nodeIdx.push(m.j);
-      return {...m, L, c: dx / L, s: dy / L, ts, nodeIdx, bar, q: bar ? 0 : -(m.w || 0), hI: !bar && !!m.hI, hJ: !bar && !!m.hJ};
-    });
-    const nBase = geo.length; let nd = 3 * nBase; const dofOwner = {};
-    for (const M of mem) {
-      M.segs = [];
-      for (let s = 0; s < M.ts.length - 1; s++) {
-        const a = M.nodeIdx[s], b = M.nodeIdx[s + 1], last = s === M.ts.length - 2;
-        const rA = M.bar ? -1 : (s === 0 ? (M.hI ? nd++ : 3 * a + 2) : nd++);
-        const rB = M.bar ? -1 : (last ? (M.hJ ? nd++ : 3 * b + 2) : nd++);
-        if (!M.bar) { if (rA >= 3 * nBase) dofOwner[rA] = geo[a].owner; if (rB >= 3 * nBase) dofOwner[rB] = geo[b].owner; }
-        M.segs.push({M, a, b, x0: M.ts[s] * M.L, L: (M.ts[s + 1] - M.ts[s]) * M.L, dof: [3 * a, 3 * a + 1, rA, 3 * b, 3 * b + 1, rB]});
-      }
-    }
-    const ndof = nd, restr = new Uint8Array(ndof), usedD = new Uint8Array(ndof);
-    nodes.forEach((n, k) => {
-      if (!used[k]) return;
-      if (n.sup === 'fixed') { restr[3 * k] = restr[3 * k + 1] = restr[3 * k + 2] = 1; }
-      else if (n.sup === 'pin') { restr[3 * k] = restr[3 * k + 1] = 1; }
-      else if (n.sup === 'roller') restr[3 * k + 1] = 1;
-    });
-    for (const M of mem) for (const sg of M.segs) for (const d of sg.dof) if (d >= 0) usedD[d] = 1;
-    const fmap = new Int32Array(ndof).fill(-1), free = [];
-    for (let d = 0; d < ndof; d++) if (usedD[d] && !restr[d]) { fmap[d] = free.length; free.push(d); }
-    const nr = free.length;
-    if (nr === 0) throw Error('هیچ درجه آزادی‌ای وجود ندارد.');
-    const Ks = new Float64Array(nr * nr), Fs = new Float64Array(nr), Fdirect = new Float64Array(ndof);
-    for (const ld of loads) {
-      if (!used[ld.node]) continue;
-      Fdirect[3 * ld.node] += ld.fx || 0; Fdirect[3 * ld.node + 1] += ld.fy || 0;
-    }
-    let udlFx = 0, udlFy = 0, udlMz = 0, totalW = 0;
-    for (const M of mem) {
-      for (const sg of M.segs) {
-        const EI = M.EI * EIk, EA = M.EA * EAk, k = localK(EI, EA, sg.L, M.bar), T = transform(M.c, M.s), tmp = mat6(), kg = mat6();
-        for (let i = 0; i < 6; i++) for (let j = 0; j < 6; j++) for (let m = 0; m < 6; m++) tmp[i][j] += k[i][m] * T[m][j];
-        for (let i = 0; i < 6; i++) for (let j = 0; j < 6; j++) for (let m = 0; m < 6; m++) kg[i][j] += T[m][i] * tmp[m][j];
-        const q = M.q, L = sg.L, feq = new Float64Array([0, q * L / 2, q * L * L / 12, 0, q * L / 2, -q * L * L / 12]);
-        Object.assign(sg, {k, T, feq, EI, EA, kg});
-        for (let i = 0; i < 6; i++) {
-          const fi = sg.dof[i] >= 0 ? fmap[sg.dof[i]] : -1; if (fi < 0) continue;
-          for (let j = 0; j < 6; j++) { const fj = sg.dof[j] >= 0 ? fmap[sg.dof[j]] : -1; if (fj >= 0) Ks[fi * nr + fj] += kg[i][j]; }
-          if (q !== 0) { let v = 0; for (let m = 0; m < 6; m++) v += T[m][i] * feq[m]; Fs[fi] += v; }
-        }
-        if (q !== 0) {
-          const fx = -q * L * M.s, fy = q * L * M.c, xm = nodes[M.i].x + (nodes[M.j].x - nodes[M.i].x) * (sg.x0 + L / 2) / M.L, ym = nodes[M.i].y + (nodes[M.j].y - nodes[M.i].y) * (sg.x0 + L / 2) / M.L;
-          udlFx += fx; udlFy += fy; udlMz += xm * fy - ym * fx; totalW += -fy;
-        }
-      }
-    }
-    for (let i = 0; i < nr; i++) Fs[i] += Fdirect[free[i]];
-    const ds = new Float64Array(nr);
-    for (let i = 0; i < nr; i++) { ds[i] = Math.sqrt(Ks[i * nr + i]); if (!(ds[i] > 0 && Number.isFinite(ds[i]))) { const e = Error('UNSTABLE'); e.unstable = true; e.pivot = i; e.dof = free[i]; throw e; } }
-    for (let i = 0; i < nr; i++) { Fs[i] /= ds[i]; for (let j = 0; j < nr; j++) Ks[i * nr + j] /= ds[i] * ds[j]; }
-    let xr;
-    try { xr = solveSPD(Ks, Fs, nr); }
-    catch (e) { if (e.unstable) { const dof = free[e.pivot]; e.dof = dof; e.nodeId = dof < 3 * nBase ? geo[Math.floor(dof / 3)].owner : (dofOwner[dof] ?? null); } throw e; }
-    const u = new Float64Array(ndof);
-    for (let i = 0; i < nr; i++) u[free[i]] = xr[i] / ds[i];
-    const Rn = new Float64Array(ndof);
-    let maxMoment = 0, maxAxial = 0, maxShear = 0, maxMomEl = null, maxAxEl = null, minAxEl = null, minAxial = 0, maxTen = 0;
-    for (const M of mem) {
-      for (const sg of M.segs) {
-        const ug = sg.dof.map(d => d >= 0 ? u[d] : 0), ul = new Float64Array(6), fe = new Float64Array(6);
-        for (let i = 0; i < 6; i++) for (let j = 0; j < 6; j++) ul[i] += sg.T[i][j] * ug[j];
-        for (let i = 0; i < 6; i++) { for (let j = 0; j < 6; j++) fe[i] += sg.k[i][j] * ul[j]; fe[i] -= sg.feq[i]; }
-        for (let i = 0; i < 6; i++) { if (sg.dof[i] < 0) continue; let v = 0; for (let m = 0; m < 6; m++) v += sg.T[m][i] * fe[m]; Rn[sg.dof[i]] += v; }
-        const L = sg.L, q = M.q, V0 = fe[1], M0 = -fe[2], M1 = fe[5];
-        Object.assign(sg, {ul, fe, N: -fe[0], V0, V1: V0 + q * L, M0, M1});
-        if (!opts.noCheck && !M.bar) {
-          const Mend = M0 + V0 * L + q * L * L / 2;
-          if (Math.abs(Mend - M1) > 1e-6 * Math.max(1, Math.abs(M0), Math.abs(M1))) throw Error('کنترل تعادل داخلی عضو ' + M.id + ' برقرار نیست.');
-        }
-      }
-      const segs = M.segs, q = M.q, L = M.L;
-      M.N = segs.reduce((s, g) => s + g.N * g.L, 0) / L;
-      M.V0 = segs[0].V0; M.V1 = segs[segs.length - 1].V1; M.M0 = segs[0].M0; M.M1 = segs[segs.length - 1].M1;
-      M.ext = [];
-      if (q !== 0) for (const g of segs) { const x = -g.V0 / q; if (x > 1e-9 * g.L && x < g.L * (1 - 1e-9)) M.ext.push({x: g.x0 + x, v: g.M0 + g.V0 * x + q * x * x / 2}); }
-      let top = null; for (const e of M.ext) if (!top || Math.abs(e.v) > Math.abs(top.v)) top = e;
-      M.Mext = top ? top.v : null; M.xStar = top ? top.x : null;
-      const mEnd = Math.abs(M.M0) >= Math.abs(M.M1) ? M.M0 : M.M1;
-      M.Mpeak = top && Math.abs(top.v) > Math.abs(mEnd) ? top.v : mEnd;
-      M.hingeX = segs.slice(1).map(g => g.x0);
-      const segOf = x => { for (let i = 0; i < segs.length - 1; i++) if (x < segs[i].x0 + segs[i].L) return segs[i]; return segs[segs.length - 1]; };
-      M.Mx = x => { const g = segOf(x), xl = x - g.x0; return g.M0 + g.V0 * xl + q * xl * xl / 2; };
-      M.Vx = x => { const g = segOf(x), xl = x - g.x0; return g.V0 + q * xl; };
-      M.ux = x => { const g = segOf(x), t = (x - g.x0) / g.L; return (1 - t) * g.ul[0] + t * g.ul[3]; };
-      M.vx = x => {
-        const g = segOf(x), l = g.L, xl = x - g.x0, t = xl / l, ul = g.ul;
-        if (M.bar) return (1 - t) * ul[1] + t * ul[4];
-        const H1 = 1 - 3 * t * t + 2 * t ** 3, H2 = l * (t - 2 * t * t + t ** 3), H3 = 3 * t * t - 2 * t ** 3, H4 = l * (-t * t + t ** 3);
-        return H1 * ul[1] + H2 * ul[2] + H3 * ul[4] + H4 * ul[5] + q * xl * xl * (l - xl) ** 2 / (24 * g.EI);
-      };
-      const mp = Math.max(Math.abs(M.M0), Math.abs(M.M1), ...M.ext.map(e => Math.abs(e.v)));
-      if (mp > maxMoment) { maxMoment = mp; maxMomEl = M.id; }
-      if (Math.abs(M.N) > maxAxial) { maxAxial = Math.abs(M.N); maxAxEl = M.id; }
-      if (M.N > maxTen) { maxTen = M.N; maxAxEl = maxAxEl; }
-      maxShear = Math.max(maxShear, Math.abs(M.V0), Math.abs(M.V1));
-    }
-    let tenM = null, comM = null, maxT = 0, maxC = 0;
-    for (const M of mem) { if (M.N > maxT) { maxT = M.N; tenM = M.id; } if (M.N < maxC) { maxC = M.N; comM = M.id; } }
-    let maxResidual = 0;
-    for (const d of free) maxResidual = Math.max(maxResidual, Math.abs(Rn[d] - Fdirect[d]));
-    const reactions = []; let sx = 0, sy = 0, sm = 0;
-    nodes.forEach((n, k) => {
-      if (!used[k] || !n.sup || n.sup === 'free') return;
-      const rx = restr[3 * k] ? Rn[3 * k] : 0, ry = restr[3 * k + 1] ? Rn[3 * k + 1] : 0, rm = restr[3 * k + 2] ? Rn[3 * k + 2] : 0;
-      reactions.push({node: k, id: n.id, sup: n.sup, x: n.x, y: n.y, rx, ry, rm});
-      sx += rx; sy += ry; sm += n.x * ry - n.y * rx + rm;
-    });
-    let sumFx = udlFx, sumFy = udlFy, momL = udlMz, absL = Math.abs(udlFx) + Math.abs(udlFy), absM = Math.abs(udlMz);
-    for (const ld of loads) {
-      if (!used[ld.node]) continue; const n = nodes[ld.node], fx = ld.fx || 0, fy = ld.fy || 0;
-      sumFx += fx; sumFy += fy; momL += n.x * fy - n.y * fx; absL += Math.abs(fx) + Math.abs(fy); absM += Math.abs(n.x * fy) + Math.abs(n.y * fx);
-    }
-    const forceError = Math.hypot(sx + sumFx, sy + sumFy), momentError = Math.abs(sm + momL);
-    const errorRatio = Math.max(forceError / Math.max(1, absL), momentError / Math.max(1, absM));
-    let maxDisp = 0, maxAbsUx = 0, maxUyNode = null, maxUxNode = null, mUy = 0, mUx = 0;
-    const outNodes = nodes.map((n, k) => {
-      const ux = u[3 * k], uy = u[3 * k + 1], rz = u[3 * k + 2], act = !!used[k];
-      if (act) { const m = Math.hypot(ux, uy); if (m > maxDisp) maxDisp = m; if (Math.abs(ux) > mUx) { mUx = Math.abs(ux); maxUxNode = k; } if (Math.abs(uy) > mUy) { mUy = Math.abs(uy); maxUyNode = k; } maxAbsUx = Math.max(maxAbsUx, Math.abs(ux)); }
-      return {...n, active: act, ux, uy, rz};
-    });
-    let restraints = 0; for (let d = 0; d < 3 * nodes.length; d++) if (restr[d] && usedD[d]) restraints++;
-    const nUsed = used.reduce((a, b) => a + b, 0);
-    return {model, nodes: outNodes, members: mem, reactions, maxMoment, maxMomEl, maxAxial, maxShear, maxDisp, maxAbsUx, maxUyNode, maxUxNode, tenM, comM, maxT, maxC,
-      errorRatio, forceError, momentError, maxResidual, sumFx, sumFy, totalW, absLoad: absL, restraints, nUsed, nFree: nr,
-      ndof, restr, usedD, nBase, Fdirect, u, Rn, geo, dofOwner};
-  }
-  return {analyse, localK, transform, solveSPD};
-})();
-
 /* ===== FrameLab 3.0 — state, model builders, analysis runner ===== */
 const AUTHOR = {fa: 'کامبیز چراغی', en: 'Kambiz Cheraghi', app: 'FrameLab', ver: '2.0'}; /* ver is bound to the digital signature; do not edit */
 const APP_VER = '3.4';
@@ -1329,63 +1146,17 @@ function checkConnectivity(model) {
 }
 
 /* ---------- analysis runner ---------- */
-function floorRowsOf(r) {
-  const {nF, ys, floorLoads, floorUdl, heights} = r.meta, rows = []; let last = 0, maxRatio = 0, maxFloor = 1, shear = floorLoads.reduce((a, b) => a + b, 0);
-  for (let f = 1; f <= nF; f++) {
-    const at = r.nodes.filter(n => n.f === f && n.active), avg = at.length ? at.reduce((a, n) => a + n.ux, 0) / at.length : last;
-    const drift = avg - last, ratio = Math.abs(drift / heights[f - 1]);
-    if (ratio > maxRatio) { maxRatio = ratio; maxFloor = f; }
-    rows.push({floor: f, F: floorLoads[f - 1], w: floorUdl[f - 1], level: ys[f], ux: avg, drift, ratio, shear});
-    shear -= floorLoads[f - 1]; last = avg;
-  }
-  r.floorRows = rows; r.maxDriftRatio = maxRatio; r.maxDriftFloor = maxFloor; return rows;
+function hydrateFrame(r){
+ for(const el of r.members){const at=(x,k)=>{const a=el.curveSamples;let g=a[a.length-1];for(const h of a){if(x<h.x0+h.L){g=h;break;}}const t=Math.max(0,Math.min(1,(x-g.x0)/g.L))*4;let y=0;for(let j=0;j<5;j++){let w=1;for(let i=0;i<5;i++)if(i!==j)w*=(t-i)/(j-i);y+=w*g.values[j][k];}return y;};el.Mx=x=>at(x,0);el.Vx=x=>at(x,1);}
+ return r;
 }
-function sampleDef(res, meta) {
-  let mx = 1e-30;
-  for (const el of res.members) {
-    const a = res.nodes[el.i], b = res.nodes[el.j], n = el.bar ? 1 : (res.members.length > 110 ? 8 : 18), xl = [];
-    for (let k = 0; k <= n; k++) xl.push(el.L * k / n);
-    for (const hx of el.hingeX || []) xl.push(hx);
-    xl.sort((p, q) => p - q); el.dpts = [];
-    for (const x of xl) {
-      const t = x / el.L, uu = el.ux(x), vv = el.vx(x), dx = el.c * uu - el.s * vv, dy = el.s * uu + el.c * vv;
-      const p = {x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t, dx, dy, mag: Math.hypot(dx, dy)}; el.dpts.push(p); mx = Math.max(mx, p.mag);
-    }
-  }
-  res.maxMagOwn = mx;
-}
-function cmpMetrics(F, type) {
-  try {
-    const b = buildFrame({...F, base: F.base.map(() => type)}); checkConnectivity(b.model);
-    const r = FrameEngine.analyse(b.model, {noCheck: true}); r.meta = b.meta; floorRowsOf(r);
-    const baseM = Math.max(0, ...r.reactions.map(x => Math.abs(x.rm))), baseH = Math.max(0, ...r.reactions.map(x => Math.abs(x.rx)));
-    return {ok: true, ux: r.floorRows.at(-1).ux, drift: r.maxDriftRatio, M: r.maxMoment, baseM, baseH};
-  } catch (_) { return {ok: false}; }
-}
-function friendly(e) {
-  if (e && e.unstable) {
-    const er = Error('سازه ناپایدار (مکانیزم) است' + (e.nodeId !== null && e.nodeId !== undefined ? ` — معمولاً در اطراف گره ${e.nodeId + 1}` : '') + '. اتصال/تکیه‌گاه کافی وجود ندارد؛ آخرین تغییر را لغو کنید یا عضو/تکیه‌گاه بیفزایید.');
-    er.revert = true; er.nodeIds = e.nodeId !== null && e.nodeId !== undefined ? [e.nodeId] : null; return er;
-  }
-  return e;
-}
-function runAnalysis() {
-  const built = isTruss() ? buildTruss(S.truss) : buildFrame(S.frame);
-  let r;
-  try { checkConnectivity(built.model); r = FrameEngine.analyse(built.model); } catch (e) { throw friendly(e); }
-  r.meta = built.meta;
-  if (!isTruss()) {
-    floorRowsOf(r); r.defs = {total: r};
-    for (const [k, o] of [['axial', {EIk: 1e4, noCheck: true}], ['shear', {EAk: 1e4, noCheck: true}]]) {
-      try { const x = FrameEngine.analyse(built.model, o); x.meta = built.meta; floorRowsOf(x); r.defs[k] = x; } catch (_) { r.defs[k] = null; }
-    }
-    r.cmp = {fixed: cmpMetrics(S.frame, 'fixed'), pin: cmpMetrics(S.frame, 'pin')};
-  }
-  for (const x of Object.values(r.defs || {total: r})) if (x) sampleDef(x, r.meta);
-  r.maxMag = r.maxMagOwn;
-  const wW = Math.max(...r.nodes.filter(n => n.active).map(n => n.x)), wH = Math.max(...r.nodes.filter(n => n.active).map(n => n.y), 0.01);
-  r.autoScale = clamp(0.065 * Math.max(wW, wH) / r.maxMag, 1, 1e5);
-  return r;
+async function runAnalysis(){
+ const built=isTruss()?buildTruss(S.truss):buildFrame(S.frame);checkConnectivity(built.model);
+ const comparison={};if(!isTruss())for(const k of ['fixed','pin'])try{comparison[k]=buildFrame({...S.frame,base:S.frame.base.map(()=>k)});}catch(e){}
+ const reply=await PortalApi.request('framelab','analyzeFramePublic',{model:{built,comparison}});
+ const data=reply.data,r=hydrateFrame(data.total);r.matrix=data.matrix;if(r.matrix){r.matrix.contrib=new Map(r.matrix.contrib);r.matrix.info.nodes=r.matrix.nodes;}
+ if(!isTruss()){r.defs={total:r,axial:data.defs.axial?hydrateFrame(data.defs.axial):null,shear:data.defs.shear?hydrateFrame(data.defs.shear):null};r.cmp=data.cmp;}
+ r.maxMag=r.maxMagOwn;const wW=Math.max(...r.nodes.filter(n=>n.active).map(n=>n.x)),wH=Math.max(...r.nodes.filter(n=>n.active).map(n=>n.y),.01);r.autoScale=clamp(.065*Math.max(wW,wH)/r.maxMag,1,1e5);return r;
 }
 
 /* ===== rendering ===== */
@@ -2087,33 +1858,37 @@ function commit() {
   if (s !== hist.last) { if (hist.last) hist.undo.push(hist.last); if (hist.undo.length > 100) hist.undo.shift(); hist.redo = []; hist.last = s; }
   renderPalette();
 }
-function runAndRender() {
-  const r = runAnalysis(); R = r;
+let frameBusy=false;
+function frameWait(on){let el=document.getElementById('frameRemoteWait');if(!el){el=document.createElement('div');el.id='frameRemoteWait';el.style.cssText='position:fixed;inset:0;z-index:99999;background:#08131faa;display:none;align-items:center;justify-content:center;color:white;font:600 18px Tahoma;';el.setAttribute('role','status');document.body.appendChild(el);}el.textContent='در حال محاسبه در سرور...';el.style.display=on?'flex':'none';}
+async function runAndRender() {
+  const r = await runAnalysis(); R = r;
   if (!selected || !R.members.some(m => m.id === selected)) selected = R.members[0]?.id || null;
   render();
 }
 /* Run a state change; if it breaks the model (mechanism, no members, …) put everything back. */
-function tryEdit(fn, okMsg) {
+async function tryEdit(fn, okMsg) {
+  if(frameBusy)return false; frameBusy=true; frameWait(true);
   const before = ser();
-  try { fn(); runAndRender(); commit(); if (okMsg) toast(okMsg); return true; }
+  try { fn(); await runAndRender(); commit(); if (okMsg) toast(okMsg); return true; }
   catch (e) {
     if (e.el) { e.el.classList.add('bad'); try { e.el.focus(); } catch (_) {} toast(e.message, true); return false; }
     try { const o = JSON.parse(before); S = {struct: o.struct, frame: sanitizeFrame(o.frame), truss: sanitizeTruss(o.truss)}; } catch (_) {}
     drawInputs(); if (R) { render(); flashNodes(e.nodeIds); }
     toast((e.message || 'خطا در تحلیل') + (e.revert || e.unstable ? REPAIR_MSG : ''), true);
-    if (!R) { S = {struct: 'frame', frame: defFrame(), truss: defTruss()}; drawInputs(); try { runAndRender(); } catch (_) {} }
+    if (!R) { S = {struct: 'frame', frame: defFrame(), truss: defTruss()}; drawInputs(); try { await runAndRender(); } catch (_) {} }
     return false;
-  }
+  } finally {frameBusy=false;frameWait(false);}
 }
 const doAnalyse = (strict = true) => { clearBad(); return tryEdit(() => readInputs(strict)); };
-function loadState(obj, msg) {
+async function loadState(obj, msg) {
+  if(frameBusy)return false;frameBusy=true;frameWait(true);
   const next = {struct: obj.struct === 'truss' ? 'truss' : 'frame', frame: sanitizeFrame(obj.frame), truss: sanitizeTruss(obj.truss)};
   const keep = S; S = next;
-  try { drawInputs(); runAndRender(); hist.last = ser(); renderPalette(); if (msg) toast(msg); return true; }
-  catch (e) { S = keep; drawInputs(); toast('بارگذاری ممکن نشد: ' + e.message, true); return false; }
+  try { drawInputs(); await runAndRender(); hist.last = ser(); renderPalette(); if (msg) toast(msg); return true; }
+  catch (e) { S = keep; drawInputs(); toast('بارگذاری ممکن نشد: ' + e.message, true); return false; } finally{frameBusy=false;frameWait(false);}
 }
-function undo() { if (!hist.undo.length) return; const prev = hist.undo.pop(), now = hist.last; if (loadState(JSON.parse(prev))) { hist.redo.push(now); hist.last = prev; } else hist.undo.push(prev); renderPalette(); }
-function redo() { if (!hist.redo.length) return; const nx = hist.redo.pop(), now = hist.last; if (loadState(JSON.parse(nx))) { hist.undo.push(now); hist.last = nx; } else hist.redo.push(nx); renderPalette(); }
+async function undo() { if (frameBusy||!hist.undo.length) return; const prev = hist.undo.pop(), now = hist.last; if (await loadState(JSON.parse(prev))) { hist.redo.push(now); hist.last = prev; } else hist.undo.push(prev); renderPalette(); }
+async function redo() { if (frameBusy||!hist.redo.length) return; const nx = hist.redo.pop(), now = hist.last; if (await loadState(JSON.parse(nx))) { hist.undo.push(now); hist.last = nx; } else hist.redo.push(nx); renderPalette(); }
 
 /* ---------- tools ---------- */
 function setTool(t) {
@@ -2347,8 +2122,8 @@ function exportCSV() {
   saveBlob(fileTag().replace(/_(frame|deformed|axial|shear|moment)$/, '') + '_results.csv', new Blob(['﻿' + rows.map(r => r.map(q).join(',')).join('\n')], {type: 'text/csv;charset=utf-8'}));
   toast('جدول نتایج (CSV) ذخیره شد.');
 }
-function saveProject() {
-  if (!guard()) return; if (!doAnalyse(true)) return;
+async function saveProject() {
+  if (!guard()) return; if (!await doAnalyse(true)) return;
   saveBlob('FrameLab_project.json', new Blob([JSON.stringify({app: AUTHOR.app, version: 3, author: AUTHOR.fa, authorEn: AUTHOR.en, state: S}, null, 2)], {type: 'application/json;charset=utf-8'})); toast('پروژه ذخیره شد.');
 }
 async function openProject(file) {
@@ -2358,7 +2133,7 @@ async function openProject(file) {
     if (o && o.version === 3 && o.state) st = o.state;
     else if (o && o.config) st = {struct: 'frame', frame: o.config, truss: defTruss()};
     else throw Error('قالب فایل شناخته نشد.');
-    if (loadState(st, 'پروژه بارگذاری و تحلیل شد.')) { hist.undo = []; hist.redo = []; hist.last = ser(); renderPalette(); zoomReset(); }
+    if (await loadState(st, 'پروژه بارگذاری و تحلیل شد.')) { hist.undo = []; hist.redo = []; hist.last = ser(); renderPalette(); zoomReset(); }
   } catch (ex) { toast('فایل پروژه خوانده نشد: ' + ex.message, true); }
 }
 
@@ -2397,41 +2172,7 @@ function mxFmt(v, mx) {
   return mn(v.toLocaleString('en-US', {maximumFractionDigits: a >= 1000 ? 0 : a >= 10 ? 2 : 4}));
 }
 const mxSmall = v => { const a = Math.abs(v); return mn(a < 1e-14 ? '0' : a < 1e-3 || a >= 1e5 ? v.toExponential(3).replace('e+', 'e') : String(Number(v.toPrecision(5)))); };
-function mxBuild() {
-  const r = R; if (!r || !r.restr) return null;
-  const nN = r.nodes.length, ndof = r.ndof, free = [], fix = [];
-  for (let d = 0; d < ndof; d++) if (r.usedD[d]) (r.restr[d] ? fix : free).push(d);
-  const order = free.concat(fix), num = new Int32Array(ndof).fill(-1); order.forEach((d, i) => num[d] = i);
-  const nU = order.length, nF = free.length, dofMem = {}, geoMem = {};
-  r.members.forEach(M => M.segs.forEach(sg => { sg.dof.forEach(d => { if (d >= 3 * nN) dofMem[d] = M.id; }); [sg.a, sg.b].forEach(g => { if (g >= nN) geoMem[g] = M.id; }); }));
-  const info = order.map((d, i) => {
-    let node = null, comp = 2, mem = null, where = 'node';
-    if (d < 3 * nN) { node = Math.floor(d / 3); comp = d % 3; } else if (d < 3 * r.nBase) { comp = d % 3; mem = geoMem[Math.floor(d / 3)]; where = 'hinge'; } else { mem = dofMem[d]; where = 'hingeRot'; }
-    return {d, i, n: i + 1, restrained: !!r.restr[d], node, comp, mem, where};
-  });
-  info.nodes = r.nodes;
-  const K = new Float64Array(nU * nU), Feq = new Float64Array(nU), segs = [], contrib = new Map();
-  r.members.forEach((M, mi) => M.segs.forEach((sg, si) => {
-    const idx = M.bar ? [0, 1, 3, 4] : [0, 1, 2, 3, 4, 5], dofs = idx.map(k => sg.dof[k]), nums = dofs.map(d => num[d]), tag = M.id + (M.segs.length > 1 ? '#' + (si + 1) : '');
-    idx.forEach((a, ia) => idx.forEach((b, ib) => {
-      const v = sg.kg[a][b], key = nums[ia] * nU + nums[ib]; K[key] += v;
-      if (Math.abs(v) > 1e-12) { if (!contrib.has(key)) contrib.set(key, []); contrib.get(key).push({id: M.id, tag, mi, v}); }
-    }));
-    const T = sg.T, feqg = idx.map(i => { let v = 0; for (let m = 0; m < 6; m++) v += T[m][i] * sg.feq[m]; return v; });
-    nums.forEach((n, ia) => { Feq[n] += feqg[ia]; });
-    segs.push({M, mi, si, nS: M.segs.length, idx, nums: nums.map(n => n + 1), kg: idx.map(a => idx.map(b => sg.kg[a][b])), kl: idx.map(a => idx.map(b => sg.k[a][b])),
-      ug: dofs.map(d => r.u[d]), ul: idx.map(i => sg.ul[i]), fg: idx.map(i => { let v = 0; for (let m = 0; m < 6; m++) v += T[m][i] * sg.fe[m]; return v; }), fl: idx.map(i => sg.fe[i]),
-      feqg, feql: idx.map(i => sg.feq[i]), L: sg.L, x0: sg.x0, EA: sg.EA, EI: sg.EI});
-  }));
-  const u = order.map(d => r.u[d]), Ku = new Float64Array(nU);
-  for (let i = 0; i < nU; i++) { let v = 0; for (let j = 0; j < nU; j++) v += K[i * nU + j] * u[j]; Ku[i] = v; }
-  const Fl = order.map((d, i) => r.Fdirect[d] + Feq[i]);
-  let res = 0, fmax = 1e-30; for (let i = 0; i < nF; i++) { res = Math.max(res, Math.abs(Ku[i] - Fl[i])); fmax = Math.max(fmax, Math.abs(Fl[i])); }
-  const Rr = []; for (let i = nF; i < nU; i++) Rr.push(Ku[i] - Feq[i]);
-  let kmax = 0, nnz = 0; for (let i = 0; i < K.length; i++) { const a = Math.abs(K[i]); kmax = Math.max(kmax, a); }
-  for (let i = 0; i < K.length; i++) if (Math.abs(K[i]) > 1e-9 * Math.max(1, kmax)) nnz++;
-  return {nU, nF, nR: nU - nF, info, K, Feq, Fl, u, Ku, Rr, segs, kmax, nnz, contrib, res, resRel: res / fmax, nodes: r.nodes};
-}
+function mxBuild(){return R&&R.matrix||null;}
 const mxDofDir = inf => inf.where === 'hingeRot' ? 2 : inf.comp;
 const mxLab = (m, inf) => inf.node !== null ? `N${m.nodes[inf.node].id + 1}·${DSYM[inf.comp]}` : `H·${DSYM[mxDofDir(inf)]}`;
 const mxDofName = (m, inf) => inf.node !== null ? `گره ${m.nodes[inf.node].id + 1}` : inf.where === 'hinge' ? `نقطهٔ مفصل ${inf.mem}` : `مفصل ${inf.mem}`;
@@ -2726,7 +2467,7 @@ function guideVisible(on) { $('guide').classList.toggle('off', !on); try { local
 function wire() {
   let live;
   const side = $('sidebar');
-  side.addEventListener('input', e => { if (e.target.id === 'driftLimit') renderDriftHint(); if (e.target.matches('input[type=number]') && /^(span|height|load|udl|bEI|cEI|bEA|cEA|beamEA|colEA|driftLimit|t[A-Z])/.test(e.target.id)) { clearTimeout(live); live = setTimeout(() => doAnalyse(false), 650); } if (/^ec[EBH]$/.test(e.target.id)) calcEC(); });
+  side.addEventListener('input', e => { if (e.target.id === 'driftLimit') renderDriftHint(); if (e.target.matches('input[type=number]') && /^(span|height|load|udl|bEI|cEI|bEA|cEA|beamEA|colEA|driftLimit|t[A-Z])/.test(e.target.id)) { clearTimeout(live); /* Analysis on change, not each keystroke. */ } if (/^ec[EBH]$/.test(e.target.id)) calcEC(); });
   side.addEventListener('change', e => {
     const xr = e.target.closest && e.target.closest('.xs-row');
     if (xr && e.target.dataset.xs === 'type') { const k = xr.dataset.n, v = e.target.value; try { readInputs(false); } catch (_) {} tryEdit(() => { const it = S.truss.extra.find(z => z.n === k); if (it) it.t = v; }, `تکیه‌گاه ${SUPN[v]} تنظیم شد`); return; }
@@ -2847,14 +2588,15 @@ function wire() {
 }
 
 /* ---------- init ---------- */
-(function init() {
+(async function init() {
   drawInputs(); verifySig(); if (sigOK && !integrity()) { sigOK = false; paintSig(); }
   wire(); initCanvas(); calcEC();
-  try { runAndRender(); hist.last = ser(); renderPalette(); } catch (e) { toast('خطا در تحلیل اولیه: ' + e.message, true); }
+  frameBusy=true;frameWait(true);try { await runAndRender(); hist.last = ser(); renderPalette(); } catch (e) { toast('خطا در تحلیل اولیه: ' + e.message, true); } finally{frameBusy=false;frameWait(false);}
   setInterval(() => { if (sigOK !== false && (!integrity() || !FLSig.verify(SIGD.pub, SIGD.sig, sigPayload()))) { sigOK = false; paintSig(); } }, 2500);
 })();
 
 })();
+
 </script>
 </body>
 </html>

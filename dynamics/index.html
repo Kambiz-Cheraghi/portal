@@ -424,6 +424,7 @@ html[dir=ltr] .fld-box input{text-align:left}
 html[dir=ltr] .fld-u{border-right:0;border-left:1.5px solid var(--line)}
 html[dir=ltr] .top-decor{left:auto;right:0;transform:scaleX(-1)}
 </style>
+<script src="../portal-api.js?v=direct-3"></script>
 </head>
 <body dir="rtl">
 <header class="top">
@@ -873,6 +874,7 @@ setTimeout(mount,600);refresh();
 
 </script>
 <script>
+
 (function(){"use strict";
 (()=>{
 /* ================= ثابت‌ها و ابزارهای عمومی ================= */
@@ -904,53 +906,6 @@ function fmtMass(v){const a=Math.abs(v);return a>=1e6?`${trimZ((v/1e6).toPrecisi
 
 /* ================= هستهٔ محاسباتی ================= */
 const zeros=n=>new Array(n).fill(0);
-const ident=n=>Array.from({length:n},(_,i)=>Array.from({length:n},(_,j)=>i===j?1:0));
-const matMul=(A,B)=>A.map(r=>B[0].map((_,j)=>r.reduce((s,x,k)=>s+x*B[k][j],0)));
-const transpose=A=>A[0].map((_,j)=>A.map(r=>r[j]));
-function stiffness(k){const n=k.length,K=Array.from({length:n},()=>zeros(n));for(let i=0;i<n;i++){K[i][i]+=k[i];if(i>0){K[i-1][i-1]+=k[i];K[i][i-1]-=k[i];K[i-1][i]-=k[i];}}return K;}
-/* مقدارها و بردارهای ویژه با روش ژاکوبی (ماتریس متقارن M^-1/2 K M^-1/2) */
-function eigen(m,K){
-  const n=m.length;
-  let A=Array.from({length:n},(_,i)=>Array.from({length:n},(_,j)=>K[i][j]/Math.sqrt(m[i]*m[j])));
-  let V=ident(n);const scale=A.reduce((sm,r,i)=>sm+Math.abs(r[i]),0)||1;
-  for(let sweep=0;sweep<200&&n>1;sweep++){
-    let p=0,q=1,mx=0;
-    for(let i=0;i<n;i++)for(let j=i+1;j<n;j++)if(Math.abs(A[i][j])>mx){mx=Math.abs(A[i][j]);p=i;q=j;}
-    if(mx<1e-14*scale)break;
-    const th=.5*Math.atan2(2*A[p][q],A[q][q]-A[p][p]),c=Math.cos(th),s=Math.sin(th);
-    const G=ident(n);G[p][p]=c;G[q][q]=c;G[p][q]=s;G[q][p]=-s;
-    A=matMul(transpose(G),matMul(A,G));V=matMul(V,G);A[p][q]=A[q][p]=0;
-  }
-  const order=A.map((r,i)=>i).sort((a,b)=>A[a][a]-A[b][b]);
-  const omega=order.map(i=>Math.sqrt(Math.max(0,A[i][i])));
-  const phi=order.map(col=>{
-    const v=m.map((mi,r)=>V[r][col]/Math.sqrt(mi));
-    let big=0;v.forEach((x,i)=>{if(Math.abs(x)>Math.abs(v[big]))big=i;});
-    const nrm=v[big]||1;return v.map(x=>x/nrm);
-  });
-  return {omega,phi};
-}
-const modes=(m,K)=>eigen(m,K).omega;
-function damp(m,K,omega,zeta){
-  let alpha,beta;
-  if(m.length===1){alpha=2*zeta*omega[0];beta=0;}
-  else{const w1=omega[0],w2=omega[omega.length-1];alpha=2*zeta*w1*w2/(w1+w2);beta=2*zeta/(w1+w2);}
-  return {C:K.map((r,i)=>r.map((x,j)=>beta*x+(i===j?alpha*m[i]:0))),alpha,beta};
-}
-const mv=(A,v)=>A.map(row=>row.reduce((sum,x,i)=>sum+x*v[i],0));
-function solve(A,b){
-  const n=b.length,a=A.map((r,i)=>[...r,b[i]]);
-  const big=Math.max(...A.flat().map(Math.abs),1e-300);
-  for(let k=0;k<n;k++){
-    let imax=k;for(let i=k+1;i<n;i++)if(Math.abs(a[i][k])>Math.abs(a[imax][k]))imax=i;
-    if(Math.abs(a[imax][k])<1e-13*big)throw new Error('ماتریس دستگاه تکین است. جرم و سختی‌ها را بررسی کنید.');
-    [a[imax],a[k]]=[a[k],a[imax]];
-    for(let i=k+1;i<n;i++){const f=a[i][k]/a[k][k];for(let j=k+1;j<=n;j++)a[i][j]-=f*a[k][j];a[i][k]=0;}
-  }
-  const x=zeros(n);for(let i=n-1;i>=0;i--){let v=a[i][n];for(let j=i+1;j<n;j++)v-=a[i][j]*x[j];x[i]=v/a[i][i];}return x;
-}
-function inverse(A){const n=A.length,cols=Array.from({length:n},(_,j)=>solve(A,Array.from({length:n},(_,i)=>i===j?1:0)));return Array.from({length:n},(_,i)=>Array.from({length:n},(_,j)=>cols[j][i]));}
-
 /* ---- مولد اعداد تصادفی قابل تکرار ---- */
 function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
 function gauss(r){let u=0;while(u===0)u=r();const v=r();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v);}
@@ -1076,39 +1031,6 @@ function makeLoads(s,n,N,h,mm){
   return out;
 }
 
-/* ---- انتگرال‌گیری نیومارک (شتاب متوسط) ---- */
-function integrate(s){
-  const n=s.n,N=Math.ceil(s.T/s.dt-1e-9),h=s.T/N,mm=s.m.slice(0,n),K=stiffness(s.k.slice(0,n));
-  const ei=eigen(mm,K),omega=ei.omega;
-  if(omega.some(w=>!(w>0)||!Number.isFinite(w)))throw new Error('بسامدهای طبیعی معتبر نیستند؛ مقادیر سختی و جرم را بررسی کنید.');
-  const damping=damp(mm,K,omega,s.zeta/100),C=damping.C;
-  const A0=4/(h*h),A1=2/h,A2=4/h,A3=1,A4=1,A5=0;
-  const eff=K.map((row,i)=>row.map((x,j)=>x+A1*C[i][j]+(i===j?A0*mm[i]:0)));
-  const inv=inverse(eff);
-  const ml=makeLoads(s,n,N,h,mm),Fm=ml.Fm;
-  const impJ=new Map();
-  for(let i=0;i<n;i++)for(const [j,J] of ml.imp[i]){if(!impJ.has(j))impJ.set(j,new Array(n).fill(0));impJ.get(j)[i]+=J;}
-  const fAt=j=>{const f=new Array(n);for(let i=0;i<n;i++)f[i]=Fm[i][j];return f;};
-  const time=new Float64Array(N+1);
-  const mk=()=>Array.from({length:n},()=>new Float64Array(N+1));
-  const outX=mk(),outV=mk(),outA=mk(),outAbs=ml.ag?mk():null;
-  let u=s.x0.slice(0,n),v=s.v0.slice(0,n);
-  const acc=(f,uu,vv)=>{const cu=mv(C,vv),ku=mv(K,uu);return uu.map((_,i)=>(f[i]-cu[i]-ku[i])/mm[i]);};
-  let a=acc(fAt(0),u,v);
-  for(let j=0;j<=N;j++){
-    time[j]=j*h;
-    if(impJ.has(j)){const J=impJ.get(j);v=v.map((x,i)=>x+J[i]/mm[i]);a=acc(fAt(j),u,v);}
-    for(let i=0;i<n;i++){outX[i][j]=u[i];outV[i][j]=v[i];outA[i][j]=a[i];if(outAbs)outAbs[i][j]=a[i]+ml.ag[j];}
-    if(j===N)break;
-    const pm=u.map((x,i)=>A0*x+A2*v[i]+A3*a[i]),pc=u.map((x,i)=>A1*x+A4*v[i]+A5*a[i]),Cv=mv(C,pc),fn=fAt(j+1);
-    const rhs=u.map((_,i)=>fn[i]+mm[i]*pm[i]+Cv[i]);
-    const un=mv(inv,rhs),an=un.map((x,i)=>A0*(x-u[i])-A2*v[i]-A3*a[i]),vn=v.map((x,i)=>x+h*(a[i]+an[i])/2);
-    u=un;v=vn;a=an;
-  }
-  const modal=omega.map(w=>({w,f:w/(2*Math.PI),T:2*Math.PI/w,zeta:damping.alpha/(2*w)+damping.beta*w/2}));
-  return {n,N,h,T:s.T,time,mode:s.mode,dist:s.dist,Fm,loadSeries:ml.series,marks:ml.marks,infos:ml.infos,active:ml.active,weights:ml.weights,ag:ml.ag,
-    impList:ml.imp.map(mp=>[...mp].map(([j,J])=>({t:j*h,J}))),x:outX,v:outV,a:outAbs||outA,arel:outA,aabs:outAbs,omega,phi:ei.phi,modal,C,K,alpha:damping.alpha,beta:damping.beta,type:s.load.type,m:mm.slice(),k:s.k.slice(0,n)};
-}
 const peak=arr=>{let mx=0;for(let i=0;i<arr.length;i++){const a=Math.abs(arr[i]);if(a>mx)mx=a;}return mx;};
 function peakAt(arr){let mx=0,ix=0;for(let i=0;i<arr.length;i++){const a=Math.abs(arr[i]);if(a>mx){mx=a;ix=i;}}return [mx,ix];}
 const rms=arr=>{let s2=0;for(let i=0;i<arr.length;i++)s2+=arr[i]*arr[i];return Math.sqrt(s2/arr.length);};
@@ -1862,7 +1784,7 @@ function drawLoadPreview(){
 function refreshTimeInfo(){
   const el=$('#timeInfo');if(!el)return;
   const N=Math.ceil(s.T/s.dt-1e-9);let tmin=NaN;
-  try{const om=modes(s.m.slice(0,s.n),stiffness(s.k.slice(0,s.n)));tmin=2*Math.PI/om[om.length-1];}catch(e){}
+  // Natural periods arrive with the server calculation.
   const bad=!(N>=1)||N>MAX_SAMPLES,slow=Number.isFinite(tmin)&&s.dt>tmin/20;
   el.classList.toggle('warn',bad||slow);
   el.innerHTML=bad?`تعداد گام‌ها (${Number.isFinite(N)?nf(N,0):'—'}) از حد مجاز ${nf(MAX_SAMPLES,0)} بیشتر است؛ Δt را بزرگ‌تر یا T را کوچک‌تر کنید.`:
@@ -1965,11 +1887,14 @@ const ICONS={
 const OWNER_LABEL=()=>'تهیه‌کننده: '+OWNER;
 const OWNER_LINE=()=>'Structural Dynamics 1-3 DOF — developed by '+OWNER_EN+' ('+OWNER+')';
 const N_=x=>`<span class="num">${x}</span>`;
-function run(){
+let dynBusy=false;
+async function run(){
+  if(dynBusy)return;
   stop();notesExtra=[];$('#error').textContent='';
   if(!readInputs(true))return;
   if(!extraValidate())return;
-  try{solution=integrate(s);}catch(err){console.error(err);$('#error').textContent='خطا در حل عددی: '+err.message;return;}
+  dynBusy=true;const bt=$('#runBtn');bt.disabled=true;const label=bt.innerHTML;bt.textContent='در حال محاسبه...';const overlay=document.createElement('div');overlay.style.cssText='position:fixed;inset:0;z-index:99999;background:#0006;display:flex;align-items:center;justify-content:center;color:white;font:600 18px Tahoma';overlay.textContent='در حال محاسبه در سرور...';document.body.appendChild(overlay);
+  try{const data=(await PortalApi.request('dynamics','analyzeDynamicsPublic',{model:JSON.parse(JSON.stringify(s))})).data;solution=data;}catch(err){$('#error').textContent='خطا در تحلیل: '+err.message;return;}finally{overlay.remove();bt.disabled=false;bt.innerHTML=label;dynBusy=false;}
   const sol=solution,n=sol.n,FR=s.view==='frame',NM=FR?'طبقهٔ':'جرم',BASE=sol.mode==='base',INDEP=!BASE&&sol.dist==='indep'&&n>1;
   aScale=BASE&&s.gunit==='g'?1/G0:1;gScale=aScale;
   // ----- تحلیل پاسخ -----
@@ -2341,10 +2266,11 @@ function init(){
   let rt=0;window.addEventListener('resize',()=>{clearTimeout(rt);rt=setTimeout(()=>{loadChart.render();if(solution)renderCharts();},120);});
   if(document.fonts&&document.fonts.ready)document.fonts.ready.then(()=>{loadChart.render();});
 }
-/*TEST*/window.__structDynTest={stiffness,modes,eigen,damp,solve,inverse,integrate,buildLoad,compileExpr,model:s,get solution(){return solution;},run,mulberry32};/*ENDTEST*/
+
 
 init();
 })();})();
+
 </script>
 </body>
 </html>
