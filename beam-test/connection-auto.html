@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>آزمایش خودکار ارتباط تحلیل تیر</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f1f5f9;color:#17243a;font:16px/1.85 Tahoma,Arial,sans-serif}main{max-width:680px;margin:6vh auto;padding:24px;background:white;border:1px solid #dce4ee;border-radius:16px;box-shadow:0 8px 30px #15243a10}h1{font-size:22px;margin-top:0}label{display:block;font-weight:bold}input,button{font:inherit;border-radius:8px;padding:10px 12px}input{width:100%;direction:ltr;border:1px solid #94a3b8;margin:8px 0 14px}button{background:#126b72;color:white;border:0;cursor:pointer}button:disabled{opacity:.55;cursor:wait}#status{margin-top:18px;padding:12px;border-radius:8px;background:#e9eef4}#status[data-state=ok]{background:#dcfce7;color:#14532d}#status[data-state=error]{background:#fee2e2;color:#7f1d1d}pre{white-space:pre-wrap;overflow-wrap:anywhere;direction:ltr;text-align:left;background:#f1f5f9;padding:12px;border-radius:8px;font:13px/1.6 monospace}small{color:#475569}@media(max-width:720px){main{margin:16px}}
+</style></head><body><main>
+<h1>آزمایش خودکار ارتباط GitHub و Apps Script</h1>
+<p>با باز شدن صفحه، یک پیام آزمایشی به‌صورت خودکار ارسال می‌شود. هیچ محاسبه مهندسی، ورود کاربر یا ثبت مجوز انجام نمی‌شود.</p>
+<form id="form"><label for="url">آدرس Web App (پایان /exec)</label><input id="url" type="url" required autocomplete="off" spellcheck="false" value="https://script.google.com/macros/s/AKfycbxO0Acx0AgrXt02kk0l64kHrAvo-WvMLq0IwMEbjmBMkPxs6-6hoUzmd3ebLlb5LOgv/exec" readonly><button id="send" type="submit">آزمایش مجدد</button></form>
+<div id="status" role="status" aria-live="polite">آماده آزمایش</div><pre id="result" hidden></pre>
+<small>نسخه آزمایشی خودکار — درخواست POST با متن JSON، بدون ارسال اطلاعات شخصی.</small>
+</main><script>
+'use strict';
+const form=document.getElementById('form'), urlInput=document.getElementById('url'), button=document.getElementById('send'), statusEl=document.getElementById('status'), resultEl=document.getElementById('result');
+function status(message,state=''){statusEl.textContent=message;statusEl.dataset.state=state;}
+form.addEventListener('submit',async e=>{
+ e.preventDefault(); if(button.disabled)return; resultEl.hidden=true;resultEl.textContent='';
+ let url;try{url=new URL(urlInput.value.trim());if(url.origin!=='https://script.google.com'||!/^\/macros\/s\/[\w-]+\/exec$/.test(url.pathname)||url.search||url.hash||url.username||url.password)throw Error();}catch{status('لطفاً آدرس کامل انتشار Web App را که به /exec ختم می‌شود وارد کنید.','error');return;}
+ const requestId=crypto.randomUUID(), controller=new AbortController(), start=performance.now();
+ button.disabled=true;status('در حال برقراری ارتباط...');
+ const slow=setTimeout(()=>status('پاسخ سرور کمی طول کشیده است؛ ارتباط در حال بررسی است...'),8000);
+ const timeout=setTimeout(()=>controller.abort(),60000);
+ try{
+  const res=await fetch(url.href,{method:'POST',mode:'cors',credentials:'omit',redirect:'follow',headers:{'Content-Type':'text/plain;charset=UTF-8'},body:JSON.stringify({apiVersion:1,tool:'beam',action:'ping',requestId}),signal:controller.signal});
+  if(!res.ok)throw Error('HTTP '+res.status);
+  let data;try{data=await res.json();}catch{throw Error('پاسخ JSON معتبر نیست؛ ممکن است صفحه ورود گوگل یا انتشار اشتباه باز شده باشد.');}
+  resultEl.textContent=JSON.stringify(data,null,2);resultEl.hidden=false;
+  if(!data||data.ok!==true||data.code!=='PONG'||data.requestId!==requestId||data.apiVersion!==1||data.tool!=='beam')throw Error('پاسخ سرور با پیام آزمایشی مورد انتظار مطابق نیست.');
+  status('ارتباط موفق بود. زمان رفت و برگشت: '+((performance.now()-start)/1000).toFixed(2)+' ثانیه.','ok');
+ }catch(err){status(err.name==='AbortError'?'زمان انتظار پایان یافت (۶۰ ثانیه). اتصال اینترنت را بررسی کنید و دوباره تلاش کنید.':err instanceof TypeError?'ارتباط برقرار نشد. اینترنت، تنظیمات انتشار و دسترسی CORS را بررسی کنید.':String(err.message||err),'error');}
+ finally{clearTimeout(slow);clearTimeout(timeout);button.disabled=false;}
+});
+form.requestSubmit();
+</script></body></html>
