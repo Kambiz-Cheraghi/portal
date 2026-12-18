@@ -487,7 +487,33 @@ h1{margin:0;font-weight:900;font-size:clamp(30px,4.7vw,55px);line-height:1.32}
 <script>
 const D = Object.assign({}, window.PORTAL);
 D.base = location.origin + location.pathname.replace(/[^\/]*$/, '');
-D.apps = (D.apps || []).filter(a => a.enabled !== false);
+// Keep legacy config.js compatible with the current public app folders.
+D.apps = (() => {
+  const source = Array.isArray(D.apps) ? D.apps : [];
+  const category = source.find(a => ['staticyar','static','beam','framelab','dynamics'].includes(a.id) && a.cat)?.cat
+    || (D.cats||[]).find(c=>c.name==='تحلیل سازه')?.id || 'structures';
+  const defaults = [
+    {id:'beam', icon:'beam', title:'Beam Analysis Studio', desc:'تحلیل تیر و رسم نمودارهای برش، لنگر و تغییرشکل.',descEn:'Beam analysis, shear, moment and deflection diagrams.',tags:['تحلیل تیر','برش','لنگر'],tagsEn:['Beams','Shear','Moment']},
+    {id:'framelab', icon:'frame', title:'FrameLab',desc:'تحلیل قاب و خرپای دوبعدی.',descEn:'Analysis of planar frames and trusses.',tags:['قاب','خرپا'],tagsEn:['Frames','Trusses']},
+    {id:'staticyar', icon:'truss',title:'استاتیک‌یار',titleEn:'StaticYar',desc:'تحلیل سازه‌ها با ترسیم تیر، قاب و خرپا، نمایش جسم آزاد و حل گام‌به‌گام.',descEn:'Draw beams, frames and trusses. Explore free-body diagrams and step-by-step solutions.',tags:['استاتیک','جسم آزاد','گزارش'],tagsEn:['Statics','Free-body diagram','Report']},
+    {id:'dynamics', icon:'dynamics',title:'تحلیل دینامیکی سازه‌ها',titleEn:'Structural Dynamics',desc:'تحلیل سیستم‌های جرم، فنر و میراگر.',descEn:'Analyze mass, spring and damper systems.',tags:['دینامیک','ارتعاشات'],tagsEn:['Dynamics','Vibration']}
+  ];
+  const catalog=new Map(defaults.map(a=>[a.id,a]));
+  const seen=new Set(), cards=[];
+  for(const item of [...source,...defaults]){
+    const id=item.id==='static'?'staticyar':item.id;
+    if(!catalog.has(id)){if(item.enabled!==false)cards.push(item);continue}
+    if(seen.has(id))continue;
+    seen.add(id);
+    const existing=source.find(a=>a.id===id)||item;
+    const meta=catalog.get(id);
+    const card={cat:category,...meta,...existing,id,enabled:true};
+    if(id==='staticyar')Object.assign(card,meta,{badge:'نسخه ۷',badgeEn:'v7'});
+    else Object.assign(card,{badge:'آنلاین',badgeEn:'Online'});
+    cards.push(card);
+  }
+  return cards;
+})();
 /* آمار بازدید (GoatCounter) — فقط وقتی کد در config.js نوشته شده باشد */
 if (D.goatcounter) { const g = document.createElement('script'); g.async = true; g.src = 'https://gc.zgo.at/count.js'; g.dataset.goatcounter = 'https://' + D.goatcounter + '.goatcounter.com/count'; document.head.appendChild(g); }
 const track = (path, title) => { try { window.goatcounter && window.goatcounter.count && window.goatcounter.count({ path: path, title: title, event: true }); } catch (e) {} };
@@ -801,9 +827,9 @@ function renderCards() {
     const title = localField(a,'title'), desc = localField(a,'desc'), badge = localField(a,'badge');
     const tags = appTags(a);
     el.className = 'sheet c-' + c.color; el.dataset.cat = a.cat;
-    const searchText = [a.title,a.titleEn,a.desc,a.descEn,JSON.stringify(a.tags||[]),JSON.stringify(a.tagsEn||[]),c.name,c.nameEn]
+    const searchText = [a.id,a.title,a.titleEn,a.desc,a.descEn,JSON.stringify(a.tags||[]),JSON.stringify(a.tagsEn||[]),c.name,c.nameEn]
       .filter(Boolean).join(' ');
-    el.dataset.s = searchText.toLowerCase();
+    el.dataset.s = searchText.toLowerCase()+' '+norm(searchText).replace(/ /g,'');
     el.innerHTML =
       '<a class="stretch" href="' + esc(linkOf(a)) + '" aria-label="' + esc(tr('enterAria') + title) + '"></a>' +
       '<div class="s-top"><div class="s-ic">' + (ICONS[a.icon] || ICONS.grid) + '</div></div>' +
