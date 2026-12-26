@@ -884,7 +884,6 @@ table thead th,.calc thead th {
 .extra-legend i{display:inline-block;width:15px;height:3px;margin:0 5px;vertical-align:middle}
 .extra-report h3{font-size:14px;margin:12px 0 5px}
 @media print{.extra-scroll{overflow:visible}.extra-table tr{break-inside:avoid}.extra-table thead{display:table-header-group}.extra-figure{break-inside:avoid}}
-<script src="../portal-api.js"></script>
 </style><script>
 (function(){
  const endpoint='https://script.google.com/macros/s/AKfycbxO0Acx0AgrXt02kk0l64kHrAvo-WvMLq0IwMEbjmBMkPxs6-6hoUzmd3ebLlb5LOgv/exec';
@@ -932,7 +931,7 @@ table thead th,.calc thead th {
 </div>
 <div class="app">
 <header class="topbar">
- <div class="brand"><div class="mark" aria-hidden="true">C</div><div><h1>محاسبه ضریب زلزله C</h1><p>استاندارد ۲۸۰۰ · ویرایش پنجم · گام‌به‌گام و بدون اینترنت</p></div></div>
+ <div class="brand"><div class="mark" aria-hidden="true">C</div><div><h1>محاسبه ضریب زلزله C</h1><p>استاندارد ۲۸۰۰ · ویرایش پنجم · گام‌به‌گام · نیازمند اینترنت</p></div></div>
  <div class="author-badge" aria-label="طراحی و تهیه‌کننده: کامبیز چراغی — Kambiz Cheraghi">
   <span class="av" aria-hidden="true"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="#3a2205" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 13h4l2.4-7 4.2 14 2.4-7h6"/></svg></span>
   <span class="at"><small>طراحی و تهیه‌کننده</small><b>کامبیز چراغی</b></span>
@@ -1430,7 +1429,6 @@ function specialSaFloor(T,Ss,S1,soil){
  return spectrum(T,2/3*ref.fs*Ss,2/3*ref.f1*S1).Sa*.8;
 }
 function calculate(){return window.portal2800Remote(5,S);}
-
 const needsFor=(r,k)=>r.issues.filter(i=>i.step===k&&(i.t==='todo'||i.t==='block'));
 function firstBlocked(r,upTo){for(let k=0;k<upTo;k++)if(needsFor(r,k).length)return k;return -1;}
 
@@ -3988,7 +3986,6 @@ function methodCheck(st,H,nf){
  return{id:'meth',title:t,ref:RM,lvl:'bad',msg:`ساختمان بیش از ۳ طبقه با ارتفاع ${hv(H)} متر (≥ ۵۰ متر): روش استاتیکی معادل مجاز نیست؛ C محاسبه‌شده نتیجه‌ی تأییدشده‌ی این روش نیست.`};
 }
 function calc(st){return window.portal2800Remote(4,st);}
-
 /* ---------- حالت ---------- */
 const KEY='iran2800_ed4_draft_v1';
 const def=()=>({name:'',hazardMode:'city',cityId:'',hazardKind:'',hazardSource:'',zone:null,soil:'II',imp:3,H:'',sysX:'rc_sp',ruX:'7.5',same:true,sysY:'rc_sp',ruY:'7.5',mode:'empirical',tdX:'',tdY:'',infX:'0',infY:'0',nf:'',reg:'',irrOK:'',tors:'',sidesX:'',sidesY:'',duS:'',nonstd:false,partX:'',partY:'',ver:3,mig:''});
@@ -4746,7 +4743,7 @@ function setEd(n,remember){
  ed=n;document.body.dataset.ed=n;
  document.querySelectorAll('#edSwitch button').forEach(b=>b.classList.toggle('on',b.dataset.ed===n));
  const p=document.querySelector('.brand p'),ft=document.querySelector('.pagefoot');
- if(p)p.textContent=n==='4'?'استاندارد ۲۸۰۰ · ویرایش چهارم · C = A·B·I / Ru':'استاندارد ۲۸۰۰ · ویرایش پنجم · گام‌به‌گام و بدون اینترنت';
+ if(p)p.textContent=n==='4'?'استاندارد ۲۸۰۰ · ویرایش چهارم · C = A·B·I / Ru':'استاندارد ۲۸۰۰ · ویرایش پنجم · گام‌به‌گام · نیازمند اینترنت';
  if(ft)ft.innerHTML=n==='4'?'طراحی و تهیه‌کننده: <b>کامبیز چراغی</b> (Kambiz Cheraghi) · محاسبات بر مبنای استاندارد ۲۸۰۰، ویرایش چهارم · خروجی نیازمند کنترل مهندس طراح است':window.__ft5;
  if(remember){try{localStorage.setItem('iran2800_edition_v1',n);}catch(e){}}
  window.scrollTo(0,0);
@@ -4854,6 +4851,8 @@ body.px-dark .px-sys svg{color:#8ab8ff}body.px-dark .kicker{color:#a9caff}
 body.px-dark .verdict :is(small,b){color:inherit}body.px-dark .verdict.warn{color:#f6d58e!important}body.px-dark .verdict.ok{color:#9be0c2!important}body.px-dark .verdict.bad{color:#f3a9b6!important}
 body.px-dark .hazard-provenance{background:#1b2c49;color:var(--ink)}
 .px-modes button{background:transparent;border:0;color:inherit}.px-modes button[aria-pressed=true]{background:#fff;color:#0d2a4d}
+
+.schs{display:flex;flex-direction:column;gap:6px}
 </style>
 <script id="qrlib">
 //---------------------------------------------------------------------
@@ -7175,7 +7174,37 @@ P.TEMPLATES=[
 ];
 
 /* ---------- مدل داده ---------- */
-const kindOf=(g,name)=>g==='frame'||g==='پ'?'frame':g==='dual'||g==='ت'?'dual':g==='cant'||g==='ث'?'cant':/مهاربند|واگرا|همگرا|کمانش/.test(name)?'brace':'wall';
+/* نوع ترسیم از نام سیستم: قاب خمشی، نوع مهاربند یا نوع دیوار (dual = همراه قاب خمشی) */
+const kindOf=(g,name)=>{
+ const n=String(name);
+ if(g==='cant'||g==='ث')return 'cant';
+ const el=/مهاربند|مهار تسمه|واگرا|همگرا|برون[\u200c ]?محور|کمانش/.test(n)
+  ?(/کمانش|BRB/.test(n)?'brb':/واگرا|برون[\u200c ]?محور/.test(n)?(/خمشی(?!.*پیوند برشی)/.test(n.split(/پیوند/).pop())?'ebfl':'ebf'):/تسمه/.test(n)?'strap':'cbf')
+  :/دیوار برشی فولادی/.test(n)?'swall':/دیوار/.test(n)?'wall':'';
+ if(!el)return 'frame';
+ return /قاب خمشی/.test(n)?'d-'+el:el;
+};
+P.kindOf=kindOf;
+/* اجزای داخل یک دهانه */
+P.bayElement=(k,x,y,w,h)=>{
+ const L=(d,c,s=2)=>`<path d="${d}" fill="none" stroke="${c}" stroke-width="${s}" stroke-linecap="round"/>`,f=v=>+v.toFixed(1);
+ if(k==='wall')return `<rect x="${f(x)}" y="${f(y)}" width="${f(w)}" height="${f(h)}" fill="#f4a261" opacity=".9"/>`;
+ if(k==='swall'){let d='';for(let i=1;i<6;i++){const t=(w+h)*i/6;d+=`M${f(x+Math.max(0,t-h))} ${f(y+Math.min(h,t))}L${f(x+Math.min(w,t))} ${f(y+Math.max(0,t-w))}`;}return `<rect x="${f(x)}" y="${f(y)}" width="${f(w)}" height="${f(h)}" fill="#9fb0c8" opacity=".55"/>`+L(d,'#3d5170',1);}
+ const cross=`M${f(x)} ${f(y+h)}L${f(x+w)} ${f(y)}M${f(x)} ${f(y)}L${f(x+w)} ${f(y+h)}`;
+ if(k==='cbf')return L(cross,'#e76f51',2.2);
+ if(k==='strap')return L(`M${f(x+w/3)} ${f(y)}v${f(h)}M${f(x+2*w/3)} ${f(y)}v${f(h)}`,'#8393ab',.8)+L(cross,'#e76f51',1.9);
+ if(k==='ebf'||k==='ebfl'){const e=w*(k==='ebf'?.2:.38),a=x+(w-e)/2,b=a+e;return L(`M${f(x)} ${f(y+h)}L${f(a)} ${f(y)}M${f(x+w)} ${f(y+h)}L${f(b)} ${f(y)}`,'#e76f51',2.2)+L(`M${f(a)} ${f(y)}H${f(b)}`,'#c4293f',4.5);}
+ if(k==='brb')return L(`M${f(x)} ${f(y+h)}L${f(x+w)} ${f(y)}`,'#e76f51',1.8)+L(`M${f(x+w*.2)} ${f(y+h*.8)}L${f(x+w*.8)} ${f(y+h*.2)}`,'#e76f51',5.5)+L(`M${f(x+w*.24)} ${f(y+h*.76)}L${f(x+w*.76)} ${f(y+h*.24)}`,'#fff',1.4);
+ return '';
+};
+const BAY_NAME={wall:'دیوار برشی',swall:'دیوار برشی فولادی',cbf:'مهاربند همگرا (ضربدری)',strap:'مهار تسمه‌ای ضربدری',ebf:'مهاربند واگرا، پیوند برشی',ebfl:'مهاربند واگرا، پیوند خمشی',brb:'مهاربند کمانش‌تاب',frame:'قاب خمشی',cant:'ستون کنسولی'};
+P.kindLabel=k=>k.startsWith('d-')?'قاب خمشی + '+BAY_NAME[k.slice(2)]:BAY_NAME[k]||'';
+/* اگر دو امتداد متفاوت باشند، هر دو رسم می‌شوند */
+P.schematic=m=>{
+ const x=m.x?.kind,y=m.y?.kind,two=x&&y&&x!==y;
+ const one=(k,d)=>`<div class="sch">${P.building(m.floors,k)}<div style="text-align:center;font-size:.72em;line-height:1.6">${d?'<b>امتداد '+d+':</b> ':''}${P.kindLabel(k)}</div></div>`;
+ return two?`<div class="schs">${one(x,'X')}${one(y,'Y')}</div>`:one(x||y||'frame');
+};
 
 P.model5=function(){
  const r=calculate(),X=r.axes.X,Y=r.axes.Y,src=hazardProvenance(r.site),c=loc();
@@ -7224,7 +7253,7 @@ P.model4=function(r,st,data){
  for(const i of warns)warnings.push({lvl:'rev',msg:i.m});
  if(st.mig)warnings.push({lvl:'rev',msg:st.mig});
  for(const a of [X,Y])for(const c of a?.checks||[])if(c.lvl==='bad'||c.lvl==='rev'){if(!warnings.some(w=>w.msg===c.msg))warnings.push({lvl:c.lvl,msg:c.msg});}
- const axis=a=>a&&a.sys?{sys:a.sys.n,kind:kindOf(['wall','build','frame','dual','cant'][a.sys.g],a.sys.n),ru:a.ru,T:a.T,Texp:a.Texp,TD:a.Td,Sa:a.B,C0:a.C0,Cmin:a.Cmin,C:a.C,rule:coefficientRule(a),a}:null;
+ const axis=a=>a&&a.sys?{sys:a.sys.n,kind:kindOf('',a.sys.n),ru:a.ru,T:a.T,Texp:a.Texp,TD:a.Td,Sa:a.B,C0:a.C0,Cmin:a.Cmin,C:a.C,rule:coefficientRule(a),a}:null;
  const x=axis(X),y=axis(Y),nf=r.nf>0?FAd(r.nf):'—',zone=r.zone;
  const keys=[...new Set([...(X?.trace||[]),...(Y?.trace||[])].map(t=>/^C<sub>[XY]<\/sub>$/.test(t.k)?'C':t.k))];
  const steps=keys.filter(k=>!['A','I'].includes(k)).map(k=>{const get=a=>{const t=(a?.trace||[]).find(t=>t.k===k||(k==='C'&&/^C<sub>/.test(t.k)));return t?{v:t.res,s:t.sub||''}:null;};const t=(X?.trace||[]).find(t=>t.k===k||(k==='C'&&/^C<sub>/.test(t.k)));return {name:k,formula:k==='C'?'max(C<sub>0</sub> , C<sub>min</sub>)':t?t.rel:'',x:get(X),y:get(Y)};});
@@ -7249,9 +7278,10 @@ P.building=function(floors,kind,arrows=true){
  const n=Math.max(1,Math.min(16,Math.round(floors)||1)),W=220,H=220,bw=104,x0=arrows?84:58,base=202,fh=Math.min(34,180/n),top=base-fh*n;
  let s='';
  for(let i=0;i<n;i++){const y=base-fh*(i+1);
-  if(kind==='wall'||kind==='dual')s+=`<rect x="${x0+bw/3}" y="${y}" width="${bw/3}" height="${fh}" fill="#f4a261" opacity=".9"/>`;
-  if(kind==='brace')s+=`<path d="M${x0+bw/3} ${y+fh}L${x0+2*bw/3} ${y}M${x0+2*bw/3} ${y+fh}L${x0+bw/3} ${y}" stroke="#e76f51" stroke-width="2.2"/>`;
+  const dual=kind.startsWith('d-');
+  s+=P.bayElement(dual?kind.slice(2):kind,x0+bw/3,y,bw/3,fh);
   if(kind!=='cant')s+=`<path d="M${x0} ${y}H${x0+bw}" stroke="#1f4e8c" stroke-width="3"/>`;
+  if(dual||kind==='frame')for(let k=0;k<4;k++)s+=`<circle cx="${x0+bw*k/3}" cy="${y}" r="2.7" fill="#1f4e8c"/>`;
   if(arrows){const len=14+46*(i+1)/n;s+=`<path d="M${x0-6-len} ${y}H${x0-10}" stroke="#d1495b" stroke-width="2.4"/><path d="M${x0-4} ${y}l-9-4.5v9z" fill="#d1495b"/>`;}}
  for(let k=0;k<4;k++)s+=`<path d="M${x0+bw*k/3} ${base}V${top}" stroke="#1f4e8c" stroke-width="${kind==='cant'?5:3}"/>`;
  if(kind==='cant')s+=`<path d="M${x0} ${top}H${x0+bw}" stroke="#1f4e8c" stroke-width="6"/>`;
@@ -7273,7 +7303,7 @@ P.spectrumSvg=function(m,w=520,h=220){
  let marks='';
  const list=[['X',m.x?.T,'#d1495b'],['Y',m.y?.T,'#0f8a6d']].filter(v=>Number.isFinite(v[1]));
  const same=list.length===2&&Math.abs(list[0][1]-list[1][1])<1e-9;
- (same?[['X=Y',list[0][1],'#d1495b']]:list).forEach((v,i)=>{const x=X(v[1]),y=Y(sp.f(v[1])),lab=`${v[0]} · T=${F(v[1],3)}`;const lx=Math.min(r-100,x+8),ly=Math.max(t+12,y-8-i*17);marks+=`<path d="M${x} ${y}V${bot}" stroke="${v[2]}" stroke-width="1.4" stroke-dasharray="4 3"/><circle cx="${x}" cy="${y}" r="5.5" fill="${v[2]}" stroke="#fff" stroke-width="2"/><rect x="${lx}" y="${ly-12}" width="98" height="16" rx="8" fill="${v[2]}"/><text x="${lx+49}" y="${ly}" text-anchor="middle" style="fill:#fff;font-weight:700">${lab}</text>`;});
+ (same?[['X=Y',list[0][1],'#d1495b']]:list).forEach((v,i)=>{const x=X(v[1]),y=Y(sp.f(v[1])),lab=`${v[0]} · T=${F(v[1],3)}`;const lx=Math.min(r-100,x+8),ly=Math.max(t+12+(1-i)*17,y-8-i*17);marks+=`<path d="M${x} ${y}V${bot}" stroke="${v[2]}" stroke-width="1.4" stroke-dasharray="4 3"/><circle cx="${x}" cy="${y}" r="5.5" fill="${v[2]}" stroke="#fff" stroke-width="2"/><rect x="${lx}" y="${ly-12}" width="98" height="16" rx="8" fill="${v[2]}"/><text x="${lx+49}" y="${ly}" text-anchor="middle" style="fill:#fff;font-weight:700">${lab}</text>`;});
  return `<svg class="spec" viewBox="0 0 ${w} ${h}" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="طیف طرح" style="direction:ltr;width:100%;height:auto;font:10.5px Vazirmatn,Tahoma,sans-serif;fill:#51637d">${zone(0,sp.T0,'#f4a261')}${zone(sp.T0,sp.Ts,'#d1495b')}${zone(sp.Ts,tmax,'#2a6fdb')}${g}<path d="${d}L${r} ${bot}L${l} ${bot}Z" fill="#2a6fdb" opacity=".08"/><path d="${d}" fill="none" stroke="#14325c" stroke-width="2.6" stroke-linejoin="round"/>${marks}<text x="${(l+r)/2}" y="${h-3}" text-anchor="middle">T (s)</text><text x="4" y="10">${sp.y}</text></svg>`;
 };
 
@@ -7311,7 +7341,7 @@ function clientPage(m,o){
  const ok=m.level!=='bad'&&Number.isFinite(m.x?.C)&&Number.isFinite(m.y?.C),one=ok&&F(m.x.C,4)===F(m.y.C,4);
  return `${head(m,o,'ضریب زلزله ساختمان')}${statusBar(m)}${coefficients(m)}${plain(m)}
  <div class="facts four">${m.facts.slice(0,4).map(([k,v])=>`<div><small>${k}</small><b>${v}</b></div>`).join('')}</div>
- <div class="two"><div class="card grow"><h3>سهم نیروی زلزله از وزن ساختمان</h3><div class="gauges">${ok?(one?gauge('هر دو امتداد',m.x.C):gauge('امتداد X',m.x.C)+gauge('امتداد Y',m.y.C)):'<p>پس از رفع موارد زیر قابل نمایش است.</p>'}</div></div><div class="card side"><h3>نمای سازه <small>(شماتیک)</small></h3>${P.building(m.floors,m.x?.kind||'frame')}</div></div>
+ <div class="two"><div class="card grow"><h3>سهم نیروی زلزله از وزن ساختمان</h3><div class="gauges">${ok?(one?gauge('هر دو امتداد',m.x.C):gauge('امتداد X',m.x.C)+gauge('امتداد Y',m.y.C)):'<p>پس از رفع موارد زیر قابل نمایش است.</p>'}</div></div><div class="card side"><h3>نمای سازه <small>(شماتیک)</small></h3>${P.schematic(m)}</div></div>
  ${warnList(m)}`;
 }
 function dashboard(m,o,tpl){
@@ -7319,7 +7349,7 @@ function dashboard(m,o,tpl){
  return `${head(m,o,'ضریب زلزله ساختمان')}${statusBar(m)}${coefficients(m)}${tpl==='full'?plain(m):''}
  <div class="facts">${m.facts.map(([k,v])=>`<div><small>${k}</small><b>${v}</b></div>`).join('')}</div>
  <div class="two"><div class="card grow"><h3>${m.spec?'طیف طرح و زمان تناوب ساختمان':'مقایسه با حداقل آیین‌نامه'}</h3>${m.spec?P.spectrumSvg(m,480,215):bars(m)}</div>
- <div class="card side"><h3>نمای سازه <small>(شماتیک)</small></h3>${P.building(m.floors,m.x?.kind||'frame')}</div></div>
+ <div class="card side"><h3>نمای سازه <small>(شماتیک)</small></h3>${P.schematic(m)}</div></div>
  <div class="two">${m.spec?`<div class="card grow"><h3>رابطه‌ی اصلی در برابر حداقل</h3>${bars(m)}</div>`:''}<div class="card side">${scale(m.scale)}</div></div>
  ${warnList(m)}`;
 }
@@ -7341,7 +7371,7 @@ P.buildReport=function(m,tpl,o){
  o=o||{};
  const css=`${document.getElementById('appTypeface').textContent}${m.extraCss||''}${REPORT_CSS}`;
  let body='';
- if(tpl==='full')body+=`<section class="cover">${wave(760,260)}${o.logo?`<img class="clogo" src="${o.logo}" alt="">`:''}<p>${E(o.company||'')}</p><h1>گزارش محاسبه‌ی<br>ضریب زلزله</h1><h2>${E(m.project||m.place||'پروژه‌ی بدون نام')}</h2><p>استاندارد ۲۸۰۰ · ویرایش ${m.ed===4?'چهارم':'پنجم'}</p><div class="cbld">${P.building(m.floors,m.x?.kind||'frame')}</div><p>${o.engineer?'تهیه‌کننده: '+E(o.engineer)+' · ':''}${today()}</p></section>`;
+ if(tpl==='full')body+=`<section class="cover">${wave(760,260)}${o.logo?`<img class="clogo" src="${o.logo}" alt="">`:''}<p>${E(o.company||'')}</p><h1>گزارش محاسبه‌ی<br>ضریب زلزله</h1><h2>${E(m.project||m.place||'پروژه‌ی بدون نام')}</h2><p>استاندارد ۲۸۰۰ · ویرایش ${m.ed===4?'چهارم':'پنجم'}</p><div class="cbld">${P.schematic(m)}</div><p>${o.engineer?'تهیه‌کننده: '+E(o.engineer)+' · ':''}${today()}</p></section>`;
  body+=`<section class="page1">${dashboard(m,o,tpl)}${tpl==='client'?signature(m,o):''}</section>`;
  if(tpl!=='client'){
   body+=`<section class="brk"><h2>مسیر محاسبه</h2>${chain(m)}<h2>ورودی‌ها</h2>${inputs(m)}<h2>سیستم باربر جانبی</h2>${systems(m)}<h2>${tpl==='designer'?'نتایج گام‌به‌گام':'محاسبات با روابط و جایگذاری'}</h2>${stepsTable(m,tpl!=='designer')}</section>`;
@@ -7377,7 +7407,7 @@ sub,sup{font-size:.7em;line-height:0}
 .plain{margin:7pt 0 0;text-align:center;font-size:10pt;color:#33486a}
 .facts{display:grid;grid-template-columns:repeat(6,1fr);gap:5pt;margin:8pt 0}.facts div,.kvg div{background:#f0f4fa;border-radius:8pt;padding:4pt 6pt;text-align:center;break-inside:avoid}
 small{font-size:7.8pt;color:#64758f}.facts small,.kvg small{display:block}.facts b{font-size:9.5pt}
-.two{display:flex;gap:8pt;margin-bottom:8pt;break-inside:avoid}.card{border:1pt solid #dbe4f1;border-radius:12pt;padding:7pt 9pt;min-width:0}.grow{flex:1}.side{width:56mm;flex:none}.side>svg{width:100%;height:auto;max-height:49mm;display:block}
+.two{display:flex;gap:8pt;margin-bottom:8pt;break-inside:avoid}.card{border:1pt solid #dbe4f1;border-radius:12pt;padding:7pt 9pt;min-width:0}.grow{flex:1}.side{width:56mm;flex:none}.side svg,.cbld svg{width:100%;height:auto;max-height:49mm;display:block}.side .sch+.sch svg,.side .schs{display:flex;flex-direction:row;gap:3pt}.side .schs .sch{flex:1;min-width:0}.side:has(.schs){width:74mm}.cbld{color:#14325c}.cbld .sch svg{max-height:62mm}
 .bars{margin-bottom:4pt}.bt{font-size:8.5pt;font-weight:700}.bar{display:flex;align-items:center;gap:6pt;font-size:8.5pt}.bar span{width:28pt}.bar i{flex:1;height:8pt;background:#edf1f8;border-radius:6pt;overflow:hidden}.bar i b{display:block;height:100%;background:#a9b8cf;border-radius:6pt}.bar.gov i b{background:linear-gradient(90deg,#d1495b,#f4a261)}.bar em{width:40pt;font-style:normal;font-weight:700;direction:ltr;text-align:left}
 .scale .st{font-size:8.5pt;font-weight:700;color:#14325c;margin-bottom:5pt}.cells{display:flex;direction:ltr;gap:3pt}.cells span{flex:1;text-align:center;font-size:8pt;border-radius:6pt;padding:3pt 0;opacity:.3;font-weight:700}.cells .c0{background:#8fd3a6}.cells .c1{background:#ffd470}.cells .c2{background:#f79a5b}.cells .c3{background:#e8667a}.cells span.on{opacity:1;outline:2pt solid #14325c;outline-offset:1pt}
 .warns{display:grid;gap:4pt}.w{display:flex;gap:7pt;align-items:flex-start;border-radius:8pt;padding:4pt 9pt;font-size:8.5pt;break-inside:avoid}.w.bad{background:#fde8ec;color:#93192f}.w.rev{background:#fff5e0;color:#714700}.w em{font-style:normal;opacity:.85}
@@ -7438,13 +7468,16 @@ function nextBuilding(){
 function forget(){if(!confirm('انتخاب‌های ذخیره‌شده‌ی شما (شهر، خاک، سیستم و …) پاک شود؟'))return;profile={};try{localStorage.removeItem(PROF);}catch(e){}showToast('پیش‌فرض‌های ذخیره‌شده پاک شد.');}
 
 /* ---------- سیستم‌ها (هر دو ویرایش) ---------- */
-const ICON=k=>{const f='<path d="M6 40V8h36v32M6 24h36M24 8v32"/>';const m={frame:f,wall:'<path d="M6 40V8h36v32M6 24h36"/><rect x="17" y="8" width="14" height="32" fill="currentColor" opacity=".35"/>',brace:'<path d="M8 40V8h32v32M8 24h32M8 24L40 8M8 40l32-16"/>',dual:f+'<rect x="6" y="8" width="18" height="32" fill="currentColor" opacity=".3"/>',cant:'<path d="M14 40V8M34 40V8M10 8h28" stroke-width="4"/>'};
- return `<svg viewBox="0 0 48 46" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true">${m[k]||f}<path d="M2 42h44" stroke-width="3"/></svg>`;};
-const braced=n=>/مهاربند|واگرا|همگرا|کمانش/.test(n);
+const ICON=k=>{
+ const dual=k.startsWith('d-'),el=dual?k.slice(2):k;
+ let s=k==='cant'?'<path d="M14 40V8M34 40V8M10 8h28" stroke="currentColor" stroke-width="4" fill="none"/>':'<path d="M6 40V8h36v32M6 24h36M16 8v32M32 8v32" stroke="currentColor" stroke-width="2.2" fill="none"/>';
+ s+=P.bayElement(el,16,8,16,16)+P.bayElement(el,16,24,16,16);
+ if(dual||k==='frame')for(const x of [6,16,32,42])for(const y of [8,24])s+=`<circle cx="${x}" cy="${y}" r="2.2" fill="currentColor"/>`;
+ return `<svg viewBox="0 0 48 46" aria-hidden="true">${s}<path d="M2 42h44" stroke="currentColor" stroke-width="3"/></svg>`;};
 function systems(){
- if(ed()==='4'){const d=C2800ED4.data;return Object.entries(d.sys).map(([id,s])=>({id,name:s.n,ru:s.ru,fam:d.groups[s.g],kind:['wall',braced(s.n)?'brace':'wall','frame','dual','cant'][s.g],state:''}));}
+ if(ed()==='4'){const d=C2800ED4.data;return Object.entries(d.sys).map(([id,s])=>({id,name:s.n,ru:s.ru,fam:d.groups[s.g],kind:P.kindOf('',s.n),state:''}));}
  const base=importanceData(),sdc=R?R.sdc:NaN,known=Number.isInteger(sdc)&&base.H>0;
- return SYS.filter(t=>materialAllows(t,S.material)).map(t=>{const st=known?systemStatus(t,base,sdc):{ok:'unknown'};return {id:t.id,name:t.name,ru:t.ru,fam:GROUPS[t.g],kind:t.g==='پ'?'frame':t.g==='ت'?'dual':t.g==='ث'?'cant':braced(t.name)?'brace':'wall',state:st.ok==='no'?'no':st.ok==='cond'?'cond':''};});
+ return SYS.filter(t=>materialAllows(t,S.material)).map(t=>{const st=known?systemStatus(t,base,sdc):{ok:'unknown'};return {id:t.id,name:t.name,ru:t.ru,fam:GROUPS[t.g],kind:P.kindOf(t.g,t.name),state:st.ok==='no'?'no':st.ok==='cond'?'cond':''};});
 }
 function picker(axis,done){
  const d=document.createElement('dialog');d.className='px-picker';
@@ -7550,7 +7583,7 @@ function fill(){
 const IMP=[['3','متوسط','I=1'],['2','زیاد','I=1.2'],['1','خیلی زیاد','I=1.4'],['4','کم','I=0.8']];
 function sysButtons(){
  const four=ed()==='4',st=four?e4():S,same=four?st.same:st.bothAxes,all=systems();
- const btn=a=>{const id=st['sys'+(four?'':'tem')+a],s=all.find(x=>x.id===id)||(!four&&BY_ID[id]?{name:BY_ID[id].name,ru:BY_ID[id].ru,kind:'frame'}:null);
+ const btn=a=>{const id=st['sys'+(four?'':'tem')+a],s=all.find(x=>x.id===id)||(!four&&BY_ID[id]?{name:BY_ID[id].name,ru:BY_ID[id].ru,kind:P.kindOf(BY_ID[id].g,BY_ID[id].name)}:null);
   return `<button type="button" class="px-sys pick ${s?.state||''}" data-pick="${a}">${ICON(s?.kind||'frame')}<span><b>${s?E(s.name):'انتخاب سیستم…'}</b><small>${same?'هر دو جهت':'جهت '+a}${s?` · <bdi dir="ltr">Ru = ${s.ru}</bdi>`:''}</small></span><i>تغییر</i></button>`;};
  return btn('X')+(same?'':btn('Y'));
 }
@@ -7604,7 +7637,7 @@ function paintResult(){
  if(ed()==='5'){const flags=[S.nearFault&&'حوزه‌ی نزدیک گسل',S.groundIssues&&'شرایط خاص ساختگاه',S.levelBase==='basement'&&'تراز پایه در زیرزمین'].filter(Boolean);
   h+=`<p class="micro">فرض‌شده: ${flags.length?E(flags.join('، ')):'بدون شرایط خاص ساختگاه و سازه'} · <button type="button" class="link" data-goto="3">تغییر</button></p>`;}
  html('qTodo',h);
- html('qViz',has?`<div class="px-chain">${m.chain.map(([k,v,d],i)=>`${i?'<i>←</i>':''}<div><small>${d}</small><b>${k}</b><em dir="ltr">${v}</em></div>`).join('')}</div><div class="px-viz"><div>${m.spec?P.spectrumSvg(m,560,250):''}</div><figure>${P.building(m.floors,m.x.kind)}<figcaption>نمای شماتیک</figcaption></figure></div>`:'');
+ html('qViz',has?`<div class="px-chain">${m.chain.map(([k,v,d],i)=>`${i?'<i>←</i>':''}<div><small>${d}</small><b>${k}</b><em dir="ltr">${v}</em></div>`).join('')}</div><div class="px-viz"><div>${m.spec?P.spectrumSvg(m,560,250):''}</div><figure>${P.schematic(m)}<figcaption>نمای شماتیک</figcaption></figure></div>`:'');
 }
 function renderQuick(){
  const q=$('quick');if(q.dataset.ed!==ed()){buildQuick();shown={};}
