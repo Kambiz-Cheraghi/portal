@@ -1,5 +1,5 @@
 /* کش آفلاین: ابتدا شبکه، در نبود اینترنت از کش؛ حسابان فقط آنلاین */
-const V = 'portal-v6-direct-5-calc';
+const V = 'portal-v6-direct-6-calc';
 
 const PRE = [
   './',
@@ -51,7 +51,7 @@ self.addEventListener('fetch', e => {
   const path = url.pathname;
   if (
     url.origin === self.location.origin &&
-    (/\/(?:(?:beam|framelab|dynamics|s2800)(?:\/|\/index\.html)?|portal-api\.js)$/.test(path) ||
+    (/\/(?:(?:beam|framelab|dynamics|s2800)(?:\/|\/index\.html)?|portal-api\.js|math-client\.js)$/.test(path) ||
      /\/calc(?:\/|$)/.test(path))
   ) {
     e.respondWith(fetch(new Request(r, { cache: 'no-store' })));
