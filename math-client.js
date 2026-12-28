@@ -2,7 +2,6 @@
 (function(root){
   'use strict';
   const ENDPOINT='https://script.google.com/macros/s/AKfycbxO0Acx0AgrXt02kk0l64kHrAvo-WvMLq0IwMEbjmBMkPxs6-6hoUzmd3ebLlb5LOgv/exec';
-  let session=null, generation=0;
   function error(code,message){const e=new Error(message);e.code=code;return e;}
   function requestId(){
     if(typeof crypto.randomUUID==='function')return crypto.randomUUID();
@@ -25,26 +24,6 @@
       return r.data;
     }finally{clearTimeout(timer);if(signal)signal.removeEventListener('abort',abort);}
   }
-  function logout(){generation++;session=null;}
-  function active(){return !!(session&&session.expiresAt>Date.now());}
-  function status(){return active()?{access:session.access,expiresAt:session.expiresAt,remaining:session.remaining}:null;}
-  function accept(data,access,g){
-    if(g!==generation)throw error('ABORTED','نشست تغییر کرده است.');
-    if(!data||typeof data.token!=='string'||!Number.isFinite(data.expiresAt)||data.expiresAt<=Date.now())throw error('INVALID_REPLY','نشست معتبر دریافت نشد.');
-    session={token:data.token,access,expiresAt:data.expiresAt,remaining:Number.isSafeInteger(data.remaining)?data.remaining:null};
-    return status();
-  }
-  async function openLicense(license,signal){
-    logout();const g=generation;
-    return accept(await request('mathLicenseOpen',{license:String(license).trim()},signal),'paid',g);
-  }
-  async function startTrial(email,signal){
-    return request('mathTrialStart',{email:String(email).trim()},signal);
-  }
-  async function verifyTrial(email,code,signal){
-    logout();const g=generation;
-    return accept(await request('mathTrialVerify',{email:String(email).trim(),code:String(code).trim()},signal),'trial',g);
-  }
   function revive(x){
     if(Array.isArray(x))return x.map(revive);
     if(x&&typeof x==='object'){
@@ -59,15 +38,9 @@
     return x;
   }
   async function compute(action,model,extra,signal){
-    if(!active()){logout();throw error('ACCESS_DENIED','ابتدا وارد شوید یا مجوز را فعال کنید.');}
-    const s=session,g=generation;
-    try{
-      const data=await request(action,{model,...extra,access:s.access,token:s.token},signal);
-      if(g!==generation||session!==s)throw error('ABORTED','نشست تغییر کرده است.');
-      if(!data||!data.result||data.result.transportVersion!==1)throw error('INVALID_REPLY','ساختار نتیجه معتبر نیست.');
-      if(Number.isSafeInteger(data.remaining))s.remaining=data.remaining;
-      return {result:revive(data.result),remaining:s.remaining};
-    }catch(e){if(e.code==='ACCESS_DENIED'&&session===s)logout();throw e;}
+    const data=await request(action,{model,...extra},signal);
+    if(!data||!data.result||data.result.transportVersion!==1)throw error('INVALID_REPLY','ساختار نتیجه معتبر نیست.');
+    return {result:revive(data.result)};
   }
-  root.PortalMathClient=Object.freeze({status,logout,openLicense,startTrial,verifyTrial,calculate:(model,signal)=>compute('mathCalculate',model,{},signal),graph:(model,frame,signal)=>compute('mathGraph',model,{frame},signal)});
+  root.PortalMathClient=Object.freeze({calculate:(model,signal)=>compute('mathCalculate',model,{},signal),graph:(model,frame,signal)=>compute('mathGraph',model,{frame},signal)});
 })(window);

@@ -1,5 +1,5 @@
 /* کش آفلاین: ابتدا شبکه، در نبود اینترنت از کش؛ حسابان فقط آنلاین */
-const V = 'portal-v6-direct-6-calc';
+const V = 'portal-v6-direct-7-calc-public';
 
 const PRE = [
   './',
